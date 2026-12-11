@@ -7,6 +7,8 @@ from typing import Callable
 
 from observation.engine import Engine
 from observation.hal import Status
+from observation.media.camera import OpenCVFrames, RecordingCamera, SyntheticFrames
+from observation.media.storage import FileStorage, RecordingStore
 from observation.mock import MockCamera, MockStorage, MockWatchdog
 from platform_adapters.configuration import ROLES, PlatformConfig
 from platform_adapters.desktop import DesktopNotifier, DesktopSensor, MockLink, MockPanTilt
@@ -96,6 +98,28 @@ def _mock_motor(context):
     )
 
 
+def _recording_camera(context, *, disk_spool=False, usb=False):
+    media = context.profile.media
+    source = (
+        OpenCVFrames(media.usb_device_index, media.width, media.height)
+        if usb else SyntheticFrames(media.width, media.height)
+    )
+    return RecordingCamera(
+        source, media.camera_id, width=media.width, height=media.height, fps=media.fps,
+        duration_ms=context.core["recording_ms"], max_bytes=context.core["max_recording_bytes"],
+        disk_spool=disk_spool,
+    )
+
+
+def _file_storage(context):
+    media = context.profile.media
+    return FileStorage(RecordingStore(
+        media.directory, quota_bytes=context.core["storage_capacity_bytes"],
+        max_records=context.core["storage_max_records"], min_free_bytes=media.min_free_bytes,
+        retention_ms=media.retention_ms, evict_oldest=media.evict_oldest,
+    ))
+
+
 def default_registry():
     desktop = ("native",)
     embedded = ("arduino", "esp32")
@@ -105,6 +129,12 @@ def default_registry():
         DriverSpec("sensor", "mock-event", desktop,
                    lambda ctx: DesktopSensor(ctx.sensor_id, ctx.core["queue_capacity"]), ("presence",)),
         DriverSpec("camera", "mock-camera", desktop, lambda ctx: MockCamera(), recording=True),
+        DriverSpec("camera", "synthetic-camera", desktop, _recording_camera, recording=True),
+        DriverSpec("camera", "desktop-file-camera", desktop,
+                   lambda ctx: _recording_camera(ctx, disk_spool=True), recording=True),
+        DriverSpec("camera", "usb-camera", desktop,
+                   lambda ctx: _recording_camera(ctx, disk_spool=True, usb=True), recording=True),
+        DriverSpec("storage", "file-storage", desktop, _file_storage),
         DriverSpec("motor", "mock-motor", desktop, _mock_motor),
         DriverSpec("storage", "mock-storage", desktop,
                    lambda ctx: MockStorage(ctx.core["storage_capacity_bytes"], ctx.core["storage_max_records"])),
@@ -199,7 +229,7 @@ class PlatformFactory:
             if role == "storage":
                 entry["capacity_bytes"] = (
                     core["storage_capacity_bytes"]
-                    if entry["driver"] == "mock-storage" and entry["status"] == "registered" else None
+                    if entry["driver"] in ("mock-storage", "file-storage") and entry["status"] == "registered" else None
                 )
         report["network"]["connected"] = None
         if compatible and adapters is not None and "network" in adapters.drivers:

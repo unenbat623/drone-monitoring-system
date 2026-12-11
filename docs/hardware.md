@@ -24,3 +24,14 @@ Run the [example profiles](../config) through the capability CLI. The physical e
 | Integration | Required watchdog behavior, clock synchronization method, expected operating temperature and enclosure, and measurable bench acceptance criteria. |
 
 Record actual wiring, versions, and bench results alongside each compatibility claim. [Adapter project and build template](../platform_adapters/README.md)
+
+## Phase 4 recording backends
+
+| Backend | Verification |
+| --- | --- |
+| Synthetic and desktop temporary-file capture | Software tested on the host with generated grayscale video. |
+| Desktop USB through OpenCV | API adapter tested with a fake OpenCV device. Physical capture and OS camera permissions require a bench test. |
+| Raspberry Pi and ESP32 | Frame source interfaces and disabled physical profile entries. Board camera APIs, capture formats, memory bounds, and timing require verification. |
+| Local filesystem and SD | Atomic local-file storage tested with host temporary directories. SD remains an interface pending card, bus, filesystem, and power-loss validation. |
+
+For physical recording, confirm stable device identity, observed disconnect behavior, capture format and timing, frame buffer lifetime, storage write throughput, filesystem rename and flush guarantees, and the power-loss recovery procedure. [Recording architecture](architecture.md#recording-and-persistent-storage)

@@ -8,6 +8,8 @@ from typing import Mapping
 
 from observation.config import IDENTIFIER, Config, ConfigError, read_json_config
 
+from observation.media.settings import MediaSettings
+
 PLATFORMS = ("native", "raspberry-pi", "arduino", "esp32")
 DRIVER_FLAGS = {
     "camera": "camera_enabled", "storage": "storage_enabled", "motor": "motor_enabled",
@@ -27,6 +29,7 @@ class PlatformConfig:
     sensors: Mapping[str, str]
     drivers: Mapping[str, str]
     tilt_limits: tuple[int, int] | None
+    media: MediaSettings | None = None
 
     @classmethod
     def desktop(cls, core):
@@ -48,7 +51,7 @@ class PlatformConfig:
             return cls.desktop(Config.parse(raw))
         if platform not in PLATFORMS:
             raise ConfigError("unknown platform profile")
-        if raw.keys() - {"platform", "gpio", "core", "drivers", "tilt_limits_milli"}:
+        if raw.keys() - {"platform", "gpio", "core", "drivers", "tilt_limits_milli", "media"}:
             raise ConfigError("platform profile contains an unknown field")
         if raw.get("gpio", {}) != {}:
             raise ConfigError("gpio must be an empty object")
@@ -74,9 +77,23 @@ class PlatformConfig:
             or tilt[0] > tilt[1]
         ):
             raise ConfigError("tilt_limits_milli must contain two ordered signed 32-bit integers")
+        camera = drivers.get("camera")
+        uses_media_camera = camera in ("synthetic-camera", "desktop-file-camera", "usb-camera")
+        uses_file_storage = drivers.get("storage") == "file-storage"
+        media = MediaSettings.parse(raw["media"]) if "media" in raw else None
+        if uses_media_camera or uses_file_storage or media is not None:
+            if platform != "native" or not uses_media_camera or not uses_file_storage or media is None:
+                raise ConfigError("desktop media requires a media camera, file-storage, and media settings")
+            if (camera == "usb-camera") != (media.usb_device_index is not None):
+                raise ConfigError("select an explicit USB device index only with usb-camera")
+            frames = max(1, (core["recording_ms"] * media.fps + 999) // 1000)
+            header = f"YUV4MPEG2 W{media.width} H{media.height} F{media.fps}:1 Ip A1:1 Cmono\n"
+            capture_budget = len(header) + frames * (media.width * media.height + 6)
+            if capture_budget > min(core["max_recording_bytes"], 64 * 1024 * 1024):
+                raise ConfigError("configured media capture exceeds the desktop or core byte limit")
         return cls(
             platform, core, MappingProxyType(dict(sensors)), MappingProxyType(drivers),
-            tuple(tilt) if platform == "native" else None,
+            tuple(tilt) if platform == "native" else None, media,
         )
 
 

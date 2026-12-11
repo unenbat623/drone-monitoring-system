@@ -100,7 +100,7 @@ class Config:
         return cls("mock", MappingProxyType(dict(thresholds)), MappingProxyType(values))
 
 
-def _unique_fields(pairs):
+def unique_json_fields(pairs):
     result = {}
     for key, value in pairs:
         if key in result:
@@ -115,7 +115,7 @@ def read_json_config(path):
             data = source.read(65537)
         if len(data) > 65536:
             raise ConfigError("configuration exceeds 65536 characters")
-        return json.loads(data, object_pairs_hook=_unique_fields)
+        return json.loads(data, object_pairs_hook=unique_json_fields)
     except (OSError, ValueError, RecursionError) as error:
         if isinstance(error, ConfigError):
             raise

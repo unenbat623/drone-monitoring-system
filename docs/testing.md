@@ -29,3 +29,12 @@
 | Sessions run without an outbound notification | Check notification enablement, simulation connectivity, cooldown and recent error codes. |
 | A physical driver is marked unverified | Obtain the exact hardware details and add a verified driver registration. |
 | Platform mismatch | Inspect the selected profile and runtime in the capability report. Use the native profile for desktop simulation and the separate PlatformIO scaffold for firmware. |
+
+## Phase 4 recording checks
+
+- Run `python3 -m observation.media --config config/recording.example.json --directory artifacts/phase-4-demo`. Check that the report is verified and both reported files exist.
+- Validate `metadata.json` against the recording schema, independently compute the media SHA-256, and decode `capture.y4m` with a compatible player or decoder.
+- Inject a write interruption before publication, reopen the store, and confirm that it rolls back staging while retaining committed recordings.
+- Test quotas, minimum free space, corrupt metadata and video, duplicate retries, retention, and preservation of unrelated files.
+- Exercise camera open failure, disconnect, malformed frame, concurrent detections, graceful shutdown, and emergency stop.
+- On supported physical setups, bench-test local camera disconnects and actual filesystem or SD removal and power-loss recovery.

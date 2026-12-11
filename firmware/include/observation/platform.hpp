@@ -5,6 +5,22 @@
 
 namespace observation {
 
+// A verified ESP32 camera adapter can implement frame acquisition and keep
+// encoding or file output outside its acquisition interface.
+struct GrayFrame {
+    Recording pixels{};
+    std::uint16_t width{};
+    std::uint16_t height{};
+};
+
+struct FrameSource {
+    virtual ~FrameSource() = default;
+    virtual Status open() = 0;
+    // On success, the frame is borrowed until the next read or close.
+    virtual Status read(GrayFrame& frame) = 0;
+    virtual Status close() = 0;
+};
+
 struct DigitalInput {
     virtual ~DigitalInput() = default;
     virtual Status read_level(bool& level) = 0;

@@ -17,6 +17,7 @@ jobs:
       - run: python -m observation.simulation --config config/simulation.example.json
       - run: python -m observation.simulation --config config/native.example.json --orientation 100 -200
       - run: python -m platform_adapters --config config/raspberry-pi.example.json
+      - run: python -m observation.media --config config/recording.example.json --directory artifacts/ci-recordings
       - run: |
           mkdir -p build
           c++ -std=c++11 -Wall -Wextra -Werror -pedantic -UNDEBUG -Ifirmware/include firmware/src/main.cpp -o build/mock-checks

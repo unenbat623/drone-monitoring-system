@@ -234,7 +234,7 @@ class Engine:
         if status in (Status.OK, Status.IDLE):
             self.camera_open = False
         if status is Status.OK:
-            if type(data) is not bytes:
+            if not isinstance(data, bytes):
                 return Status.INVALID
             if len(data) > self.config["max_recording_bytes"]:
                 return Status.FULL
