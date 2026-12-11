@@ -1,17 +1,40 @@
 # Architecture
 
-Detection producers implement the sensor HAL. The observation controller will consume events from those producers and use the camera HAL to record. Storage receives recording bytes and the original detection metadata. Notification backends consume event metadata independently of the observation path so connectivity failures cannot prevent local recording.
-
-Python protocols and C++ abstract classes expose matching operations for sensors, cameras, movement, storage, notifications, and watchdogs. The C++ mock path uses fixed-size storage and requires no dynamic allocation. The Python mock storage tracks recording payload bytes. It keeps metadata in memory and releases all records when the process exits. The C++ mock stores one record within a compile-time byte capacity.
+The Python controller owns the bounded FIFO and one active observation session. Sensor adapters supply detections, the camera produces recording bytes, and storage receives those bytes with the original accepted event. Notification runs after a successful save when recording is enabled. The firmware keeps its C++11 HAL and supplies allocation-free event ingress and the same transition rules. The complete observation controller currently runs in Python.
 
 ## Event contract
 
-Both HALs represent the detection event in [event schema v1](../schemas/event-v1.schema.json). Event IDs identify records and should be unique within a deployment. Sensor IDs identify the detection source. Both IDs are restricted to 1–32 ASCII letters, digits, underscores, or hyphens. C++ ID buffers reserve one extra byte for the terminator. An unknown wall clock is represented by null in JSON and by a cleared `utc_known` flag in C++. Monotonic time is measured in milliseconds since a local boot or process origin and is meaningful only within that clock session. The wire format caps both integer timestamps at the highest exactly representable integer in common JSON consumers. Python emits event JSON in Phase 1. C++ provides the corresponding in-memory representation.
+Both HALs represent [event schema v1](../schemas/event-v1.schema.json). The Python controller assigns each accepted detection a UUID represented by 32 hexadecimal characters. It stamps UTC milliseconds at acceptance and monotonic milliseconds relative to engine creation. An unsynchronized clock can return null for UTC. C++ carries the equivalent timestamp with a separate `utc_known` flag. Monotonic timestamps apply within one clock session. IDs are 1–32 ASCII letters, digits, underscores, or hyphens. The wire format supports timestamps through 2⁵³ − 1.
 
-## Driver semantics
+An existing `Event` from a sensor supplies a legacy trigger ID. A threshold-aware adapter supplies a `Reading` with a stable source ID and signed integer level. Threshold units belong to the verified adapter. The core checks level eligibility, deduplicates source IDs per sensor within a time window and cache bound, applies a quiet time between distinct eligible edges, then applies a cooldown from the previous accepted event. Polling rotates precedence across up to 16 configured sensors. A full queue drops the incoming detection and records the overflow. Older dedup entries may expire or be evicted as capacity is reached.
 
-Calls must return promptly. `OK` reports success, `IDLE` reports no work, and `BUSY` reports an operation in progress or temporary device contention. `DISABLED`, `INVALID`, `FULL`, `OFFLINE`, and `FAULT` distinguish unavailable features, rejected inputs, exhausted storage, unavailable connectivity, and driver failures. A failed mock save leaves storage unchanged. The camera starts and stops through explicit commands. The C++ camera returns a borrowed byte view valid until the next camera call. Motor coordinates use integer thousandths of a platform-defined unit. The mocks reject out-of-range commands and latch emergency stop for the lifetime of the driver instance.
+## Session state machine
 
-## Phase 2 controller design
+| State | Behavior and exits |
+| --- | --- |
+| INITIALIZING | Validate adapter bindings at construction, then enter IDLE on tick. |
+| IDLE | Dequeue the oldest accepted event. Manual camera position commands are accepted here when the motor is enabled. |
+| EVENT_DETECTED | Start the configured observation delay. |
+| OBSERVING | Wait for the delay and start capture. In metadata-only mode, proceed to notification or IDLE. |
+| RECORDING | Wait for the configured duration or a shutdown request, then stop capture. A closed capture with unusable output ends the session. |
+| SAVING | Store the recording before notification. On terminal storage failure, discard the unsaved payload, log the error, and return to IDLE. |
+| NOTIFYING | Send event metadata. Apply the global cooldown after success or exhaustion. Events during cooldown skip notification. |
+| RECOVERING | Wait for exponential backoff, then return to the failed operation with a fresh per-attempt timeout. |
+| ERROR | Stop the motor, attempt camera cleanup, and suspend new sessions. A successful cleanup permits explicit reset. |
+| EMERGENCY_STOP | Immediately latch the controller, prioritize motor stop, clear pending detections, and clean up the camera. In-flight unsaved work is abandoned. Explicit reset requires confirmed cleanup and a successful motor reset when enabled. |
 
-The controller will step through idle, recording, finalizing, fault, and emergency-stopped states. Detection and manual commands will enter through a bounded queue. A monotonic clock will drive recording deadlines and recovery delays. Emergency stop will take priority over queued movement. Structured logs will record state changes and driver failures. The watchdog will be serviced only when the controller is making progress. This controller, GPIO and runtime configuration loading, persistence, and external notification delivery are planned for subsequent phases.
+Emergency stop can preempt every state. The controller services an emergency stop synchronously when called, before subsequent sensor or session work. Drive movement is always manual, within configured limits. A successful reset enters INITIALIZING before movement can resume. Exhausted safety cleanup holds the controller latched and suppresses watchdog feeds. Physical motors will require a verified hardware fail-safe.
+
+## Driver and scheduling contract
+
+A single owner calls `tick()`, `move_camera()`, `emergency_stop()`, `reset()`, and `shutdown()` serially. Host applications determine tick cadence and must call it promptly relative to configured deadlines. A tick polls each eligible sensor at most once and advances the current session by one step. Scheduling uses monotonic time. Driver methods and log handlers must return promptly. Cooperative timeouts limit repeated calls and waiting for BUSY. They cannot interrupt an adapter that blocks inside a call.
+
+Drivers report temporary contention with BUSY and return OFFLINE or FAULT for recoverable failures. Repeated calls for the same pending action must continue it safely. The camera stop operation also cleans up partially started sessions. Storage retries use the same event ID. Future persistent storage drivers must define atomic commit and retry semantics for ambiguous failures. Sensor failures switch that adapter to timed probes while healthy sensors keep polling. Full storage and invalid responses terminate the affected operation without retry. One bounded recording buffer is retained while saving. Camera adapters must also bound allocations before returning a payload. Keep host log sinks and adapter buffers bounded in deployments.
+
+Graceful shutdown rejects new detections and movement, stops the motor, and attempts to finalize and save an active recording within a finite deadline. Shutdown skips notifications. Emergency stop takes priority over graceful completion. The C++ camera still returns a borrowed recording view valid until its next call. The firmware queue supports compile-time capacity and rejects duplicate IDs already in the queue.
+
+## Diagnostics and configuration
+
+Diagnostics include UTC milliseconds, severity, component, event ID, current state, error code, and recovery status. The controller logs only its own fields and status codes. Driver exception messages and raw configuration are excluded. A snapshot reports uptime, queue occupancy and overflow count, adapter availability, and the last 16 errors. Unknown or disabled adapter availability is null.
+
+The strict JSON parser accepts only mock platform selection and an empty GPIO object. It validates enabled adapters, sensor settings, timeouts, retries, storage bounds, recording and observation duration, motor limits, and simulator limits. The mock storage implements a payload byte quota and record count cap. Test recordings and pending events exist only in memory. Durable storage and notification delivery are reserved for later phases.

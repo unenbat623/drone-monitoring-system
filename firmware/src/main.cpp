@@ -1,10 +1,50 @@
 #include "observation/mock.hpp"
+#include "observation/core.hpp"
 
 #include <cassert>
 
 using namespace observation;
 
+void check_core() {
+    EventQueue<2> queue;
+    Event first{};
+    first.event_id[0] = 'a';
+    first.sensor_id[0] = 's';
+    first.monotonic_ms = 10;
+    Event second = first;
+    second.event_id[0] = 'b';
+    Event third = second;
+    third.event_id[0] = 'c';
+    Event actual{};
+    assert(queue.pop(actual) == Status::idle);
+    assert(queue.push(first) == Status::ok);
+    Event duplicate = first;
+    duplicate.event_id[2] = 'x';
+    assert(queue.push(duplicate) == Status::invalid);
+    assert(queue.push(second) == Status::ok);
+    assert(queue.push(third) == Status::full);
+    assert(queue.pop(actual) == Status::ok && actual.event_id == first.event_id);
+    assert(queue.push(third) == Status::ok);
+    assert(queue.pop(actual) == Status::ok && actual.event_id == second.event_id);
+    assert(queue.pop(actual) == Status::ok && actual.event_id == third.event_id);
+    third.utc_known = true;
+    third.observed_at_utc_ms = 9007199254740992ULL;
+    assert(queue.push(third) == Status::invalid);
+    assert(queue.push(first) == Status::ok);
+    queue.clear();
+    assert(queue.size() == 0 && queue.pop(actual) == Status::idle);
+    assert(can_transition(State::initializing, State::idle));
+    assert(can_transition(State::recording, State::saving));
+    assert(can_transition(State::saving, State::recovering));
+    assert(can_transition(State::recovering, State::saving));
+    assert(can_transition(State::recording, State::emergency_stop));
+    assert(!can_transition(State::recording, State::notifying));
+    assert(!can_transition(State::emergency_stop, State::idle));
+    assert(can_transition(State::emergency_stop, State::initializing));
+}
+
 int main() {
+    check_core();
     Event injected{};
     injected.event_id[0] = '1';
     injected.sensor_id[0] = 's';
@@ -45,6 +85,8 @@ int main() {
     assert(motor.position() == 10);
     assert(motor.emergency_stop() == Status::ok);
     assert(motor.move(0) == Status::disabled);
+    assert(motor.reset() == Status::ok);
+    assert(motor.move(0) == Status::ok);
 
     MockNotifier notifier;
     assert(notifier.send(event) == Status::offline);

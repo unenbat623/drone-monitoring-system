@@ -1,6 +1,11 @@
 # Testing checklist
 
-- Run the Python test suite and check the emitted detection against event schema v1.
+- Run the Python suite with branch coverage and enforce the 90% core gate described in the README.
+- Run both simulation commands and verify the Phase 1 event and the Phase 2 session summary.
+- Exercise threshold filtering, debounce, cooldown, duplicate input, rotated sensor priority, and FIFO overflow under a deterministic clock.
+- Inject recoverable driver failures, BUSY timeouts, and exhausted retries. Verify cleanup and explicit reset.
+- Verify shutdown drains active capture and storage while discarding queued work. Verify emergency stop takes priority and blocks motor commands.
+- Keep simulated notifications offline and verify captured recordings remain available.
 - Build the PlatformIO native environment and run the resulting executable.
 - Verify the mocked detector can recover from a fault while preserving its pending event.
 - Verify camera start contention, stop behavior, capacity rejection, duplicate event rejection, and offline notification behavior.
@@ -15,4 +20,7 @@
 | `pio` is missing | Activate the environment used to install the development requirements or invoke its `pio` executable directly. |
 | PlatformIO cannot install its native platform | Check package access. The README includes a direct host compiler command for offline verification of the C++ code. |
 | The C++ check prints nothing | A successful run exits silently with status zero. |
-| The simulation prints metadata but creates no video file | The Phase 1 mocks store synthetic recording bytes in memory. Camera APIs and durable storage are scheduled for Phase 4. |
+| The simulation prints metadata but creates no video file | The mocks store synthetic recording bytes in memory. Camera APIs and durable storage are scheduled for Phase 4. |
+| Configuration fails to load | Check the JSON fields and types against the example. Platform must be mock, GPIO must be empty, and each configured sensor must have a matching adapter. |
+| Controller remains in EMERGENCY_STOP or ERROR | Check recent errors and adapter availability in the health snapshot. Reset is allowed only after safety cleanup succeeds. |
+| Sessions run without an outbound notification | Check notification enablement, simulation connectivity, cooldown and recent error codes. |

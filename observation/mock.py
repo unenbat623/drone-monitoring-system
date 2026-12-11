@@ -58,18 +58,25 @@ class MockMotor:
         self.stopped = True
         return Status.OK
 
+    def reset(self) -> Status:
+        self.stopped = False
+        return Status.OK
+
 
 class MockStorage:
-    def __init__(self, capacity: int):
+    def __init__(self, capacity: int, max_records: int = 128):
         if capacity < 0:
             raise ValueError("capacity must be nonnegative")
+        if max_records < 1:
+            raise ValueError("max_records must be positive")
+        self.max_records = max_records
         self.remaining = capacity
         self.records: dict[str, tuple[Event, bytes]] = {}
 
     def save(self, event: Event, recording: bytes) -> Status:
         if event.event_id in self.records:
             return Status.INVALID
-        if len(recording) > self.remaining:
+        if len(self.records) >= self.max_records or len(recording) > self.remaining:
             return Status.FULL
         self.records[event.event_id] = (event, recording)
         self.remaining -= len(recording)
@@ -84,6 +91,8 @@ class MockNotifier:
     def send(self, event: Event) -> Status:
         if not self.online:
             return Status.OFFLINE
+        if len(self.sent) >= 128:
+            self.sent.pop(0)
         self.sent.append(event)
         return Status.OK
 

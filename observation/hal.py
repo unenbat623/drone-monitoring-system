@@ -28,7 +28,7 @@ class Event:
 
 
 class Sensor(Protocol):
-    def poll(self) -> tuple[Status, Event | None]: ...
+    def poll(self) -> tuple[Status, Event | Reading | None]: ...
 
 
 class Camera(Protocol):
@@ -51,3 +51,15 @@ class Notifier(Protocol):
 
 class Watchdog(Protocol):
     def feed(self) -> Status: ...
+
+
+@dataclass(frozen=True)
+class Reading:
+    """Optional threshold-aware sample. sample_id identifies adapter redeliveries."""
+
+    sample_id: str
+    level: int
+
+
+class ResettableMotor(Motor, Protocol):
+    def reset(self) -> Status: ...

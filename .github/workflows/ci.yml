@@ -1,4 +1,4 @@
-name: Phase 1 checks
+name: Observation checks
 on: [push, pull_request]
 permissions:
   contents: read
@@ -12,6 +12,12 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: python -m pip install -r requirements-dev.txt
-      - run: python -m unittest discover -s tests -v
+      - run: python -m coverage run --branch --source=observation -m unittest discover -s tests -v
+      - run: python -m coverage report --include='*/config.py,*/engine.py,*/state.py' --fail-under=90
+      - run: python -m observation.simulation --config config/simulation.example.json
+      - run: |
+          mkdir -p build
+          c++ -std=c++11 -Wall -Wextra -Werror -pedantic -UNDEBUG -Ifirmware/include firmware/src/main.cpp -o build/mock-checks
+          ./build/mock-checks
       - run: pio run -e native
       - run: .pio/build/native/program

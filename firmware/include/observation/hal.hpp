@@ -40,6 +40,10 @@ struct Motor {
     virtual Status emergency_stop() = 0;
 };
 
+struct ResettableMotor : Motor {
+    virtual Status reset() = 0;
+};
+
 struct Storage {
     virtual ~Storage() = default;
     // Implementations consume or copy the view before returning.

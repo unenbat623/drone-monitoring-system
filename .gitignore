@@ -9,3 +9,5 @@ artifacts/
 .env.*
 config/*.local.json
 secrets/
+.coverage
+.coverage.*

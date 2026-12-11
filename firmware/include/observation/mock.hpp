@@ -63,7 +63,7 @@ private:
     bool recording_{};
 };
 
-class MockMotor final : public Motor {
+class MockMotor final : public ResettableMotor {
 public:
     MockMotor(std::int32_t minimum, std::int32_t maximum)
         : minimum_(minimum), maximum_(maximum) {}
@@ -81,6 +81,11 @@ public:
 
     Status emergency_stop() override {
         stopped_ = true;
+        return Status::ok;
+    }
+
+    Status reset() override {
+        stopped_ = false;
         return Status::ok;
     }
 
