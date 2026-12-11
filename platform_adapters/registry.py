@@ -11,6 +11,7 @@ from observation.media.camera import OpenCVFrames, RecordingCamera, SyntheticFra
 from observation.media.storage import FileStorage, RecordingStore
 from observation.mock import MockCamera, MockStorage, MockWatchdog
 from observation.notifications.outbox import SQLiteOutbox
+from observation.notifications.reconcile import Reconciler
 from observation.notifications.service import DurableNotifier, HostLink
 from platform_adapters.configuration import ROLES, PlatformConfig
 from platform_adapters.desktop import DesktopNotifier, DesktopSensor, MockLink, MockPanTilt
@@ -115,11 +116,21 @@ def _recording_camera(context, *, disk_spool=False, usb=False):
 
 def _file_storage(context):
     media = context.profile.media
+    notifications = context.profile.notifications
+    provider_ids = tuple(provider.provider_id for provider in notifications.providers) if notifications else ()
     return FileStorage(RecordingStore(
         media.directory, quota_bytes=context.core["storage_capacity_bytes"],
         max_records=context.core["storage_max_records"], min_free_bytes=media.min_free_bytes,
         retention_ms=media.retention_ms, evict_oldest=media.evict_oldest,
+        notification_providers=provider_ids,
     ))
+
+
+def _durable_notifier(context):
+    settings = context.profile.notifications
+    outbox = SQLiteOutbox(settings)
+    handoff = Reconciler(_file_storage(context).store, outbox).handoff if context.profile.media else None
+    return DurableNotifier(outbox, settings, recording_handoff=handoff)
 
 
 def default_registry():
@@ -144,7 +155,7 @@ def default_registry():
         DriverSpec("network", "mock-network", hosts, lambda ctx: MockLink(ctx.core["simulation_online"])),
         DriverSpec("network", "host-network", hosts, lambda ctx: HostLink()),
         DriverSpec("notifier", "durable-outbox", hosts,
-                   lambda ctx: DurableNotifier(SQLiteOutbox(ctx.profile.notifications), ctx.profile.notifications),
+                   _durable_notifier,
                    network_required=True),
         DriverSpec("notifier", "mock-notifier", desktop,
                    lambda ctx: DesktopNotifier(ctx.network), network_required=True),
@@ -170,9 +181,9 @@ class PlatformAdapters:
     sensors: dict
     drivers: dict
 
-    def engine(self, *, clock=None):
+    def engine(self, *, clock=None, on_detection=None):
         return Engine(
-            self.profile.core, self.sensors, clock=clock,
+            self.profile.core, self.sensors, clock=clock, on_detection=on_detection,
             **{role: self.drivers.get(role) for role in ("camera", "storage", "motor", "notifier", "watchdog")},
         )
 

@@ -153,7 +153,7 @@ class SensorTests(unittest.TestCase):
         self.assertEqual(driver.poll(), (Status.OFFLINE, None))
         self.assertEqual(driver.submit(good), Status.OFFLINE)
         driver.source.connected = True
-        self.assertEqual(driver.poll(), (Status.OK, Reading("event-1", 10)))
+        self.assertEqual(driver.poll(), (Status.OK, Reading("event-1", 10, 0.7)))
         self.assertEqual(driver.poll(), (Status.IDLE, None))
         driver.submit(Detection(self.event))
         self.assertEqual(driver.poll(), (Status.OK, self.event))

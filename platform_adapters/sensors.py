@@ -52,9 +52,9 @@ class StructuredSensor:
             return status, None
         if not self._valid(sample):
             return Status.INVALID, None
-        if sample.level is None:
+        if sample.level is None and sample.confidence is None:
             return Status.OK, sample.event
-        return Status.OK, Reading(sample.event.event_id, sample.level)
+        return Status.OK, Reading(sample.event.event_id, sample.level, sample.confidence)
 
     def _valid(self, sample):
         if not isinstance(sample, Detection) or not isinstance(sample.event, Event):

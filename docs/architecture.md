@@ -80,6 +80,32 @@ The unique key is provider plus event ID. Duplicate enqueues with matching data 
 
 The scheduler stops claiming work while the link reports offline. Host configurations without a link probe infer reachability from delivery outcomes. Transient failures use bounded exponential backoff with jitter. Retry-after extends that delay within a seven-day bound. Rate-limit responses pause the provider across its queued items and the pause survives restart. Authentication, endpoint rejection, and certificate failures are terminal. SIGTERM or SIGINT stops new claims and allows the active attempt to finish. If a process ends first, the persisted lease is used on restart. Provider IDs should stay stable while they have pending rows.
 
-Delivery is at least once for accepted rows within their retry budget and availability limits. A remote service can accept a message just before its local acknowledgement is lost, so a replay can produce duplicates. Telegram has no receiver-side idempotency key in this flow. Webhooks receive the event ID in the idempotency header, and both the webhook and MQTT payload carry the event and notification IDs. SQLite acknowledgement and the recording filesystem commit are separate operations. A crash between them can leave a verified recording without an outbox row. A queue rejection also leaves the recording intact.
+Delivery is at least once for accepted rows within their retry budget and availability limits. A remote service can accept a message just before its local acknowledgement is lost, so a replay can produce duplicates. Telegram has no receiver-side idempotency key in this flow. Webhooks receive the event ID in the idempotency header, and both the webhook and MQTT payload carry the event and notification IDs. The filesystem and SQLite remain separate stores. A recording-owned intent and durable handoff receipt bridge their commit boundary. A queue rejection leaves the verified recording and its intent intact for retry.
 
 All destinations come from trusted profile or environment configuration. Transport responses are reduced to fixed result and failure codes. Credentials, remote response bodies, and local recording paths are excluded from notification payloads and diagnostics. HTTPS uses certificate and hostname verification and disables redirects. MQTT requires TLS with certificate and hostname verification. Webhook signatures authenticate payloads when configured.
+
+## Recording-to-outbox reconciliation
+
+A new recording manifest contains the original detection UTC and monotonic time, plus the provider IDs selected at capture. These fields are committed in the same directory rename as the verified file. The recording store protects outstanding intents from storage eviction. Older manifests without an intent remain readable and are outside automatic replay.
+
+1. Reconciliation locates pending intents and verifies each matching committed file and manifest before reconstruction. It enqueues the original event and exact configured provider IDs in a single SQLite transaction. New rows carry a retention hold.
+2. The store publishes an atomic recording-side receipt after SQLite succeeds. Once the receipt exists, later attempts release the hold without re-enqueuing the event.
+3. After releasing the SQLite hold, the store finalizes the receipt. Terminal rows can expire on schedule, and the associated recording again follows storage retention. A crash during any step leaves either an outstanding verified intent or a receipt that resumes release.
+
+The reconciler runs in the dashboard backend and the durable delivery worker. A store lock serializes concurrent attempts. Outbox v2 adds retention holds via a transactional migration from v1. Counts for examined, repaired, and deferred intents are included in status. Keep capture-time provider IDs available until their intents drain. Older manifests lack the original notification intent and require operator review if an outbox entry is missing.
+
+## Dashboard API and live status
+
+FastAPI serves the exported Next.js App Router pages and `/api/v1` together. Optional Python dashboard dependencies are separate from the core. The API combines the recording catalog, bounded local detection history, and sanitized SQLite notification rows. A host runner can persist accepted detections and confidence via an asynchronous history sink. Recordings and notifications from earlier phases still appear through their stored metadata. The host runner exposes engine health while keeping scans and SQLite work away from the cooperative event tick.
+
+| Read-only endpoint | Response |
+| --- | --- |
+| `/health`, `/status` | Service availability, engine health, counts, recent errors, storage quota and reconciliation |
+| `/detections`, `/detections/{id}` | Paginated detection history, optional confidence, and recording association |
+| `/recordings`, `/recordings/{id}` | Paginated recording metadata |
+| `/recordings/{id}/verify`, `/recordings/{id}/preview` | Verified checksum or corrupt state, and a bounded grayscale clip when playable |
+| `/notifications` | Paginated outbox state, provider type, retry count, and sanitized diagnostic category |
+| `/devices`, `/config` | Redacted capabilities and runtime settings |
+| `/stream` | Read-only SSE status snapshots |
+
+Each route in the table is relative to `/api/v1`. Page size is capped at 100. Preview uses the verified recording identity and converts at most 20 frames into bounded grayscale data for a browser canvas. It never serves the recording directory or a user-selected filename. Live preferences are browser-local. [Deployment and security](security.md)
