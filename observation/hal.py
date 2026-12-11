@@ -58,7 +58,8 @@ class Reading:
     """Optional threshold-aware sample. sample_id identifies adapter redeliveries."""
 
     sample_id: str
-    level: int
+    level: int | None
+    confidence: float | None = None
 
 
 class ResettableMotor(Motor, Protocol):

@@ -91,3 +91,44 @@ python3 -m observation.notifications status --config config/notifications.local.
 Set the webhook's fixed HTTPS endpoint in `url_env`. If configured, the value from `secret_env` generates an HMAC-SHA256 signature over the exact JSON in `X-Observation-Signature`. Verify that signature on the receiver. Use `Idempotency-Key` or the notification ID to deduplicate. The MQTT provider publishes the same JSON to a fixed TLS broker and topic using QoS 1. Supply broker credentials through the referenced environment variables if required. Use the stable event or notification ID for consumer deduplication. [MQTT client documentation](https://eclipse.dev/paho/clients/python/docs/)
 
 Use an OS credential store or a restricted environment file to provision values. A profile contains variable names, while tokens, destination values, passwords, and webhook signing keys are supplied at runtime. Keep the local profile and database on a trusted host. [Outbox architecture](docs/architecture.md#durable-notification-outbox)
+
+## Monitoring dashboard
+
+The Next.js App Router exports a responsive TypeScript and Tailwind frontend. FastAPI serves the export and versioned API from the same origin. The dashboard runs without a physical device or a live provider. [Static export model](https://nextjs.org/docs/app/guides/static-exports)
+
+From the repository root with Python 3.9 or newer and Node 24:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt -r requirements-dashboard.txt
+npm --prefix dashboard ci
+npm --prefix dashboard run build
+python -m observation.dashboard seed --directory artifacts/dashboard-demo
+python -m observation.dashboard serve --directory artifacts/dashboard-demo --ui dashboard/out
+```
+
+Open `http://127.0.0.1:8765/`. Use an empty demo directory or one already initialized by the seed command. The **SIMULATION** fixture contains 12 detections, eight verified synthetic clips, five delivered and three pending mock notifications, sensor outages, and storage error diagnostics. The dashboard reconciles committed notification intents. The separate notification worker performs delivery.
+
+For frontend development, start the API with the exact loopback development origin and run Next.js from a second terminal:
+
+```sh
+python -m observation.dashboard serve --directory artifacts/dashboard-demo --cors-origin http://127.0.0.1:3000
+NEXT_PUBLIC_API_BASE=http://127.0.0.1:8765 npm --prefix dashboard run dev
+```
+
+Use `--config config/observing.local.json --observe --ui dashboard/out` to supervise the configured host engine and persist new detections. Use a supported profile and its own recording directory. The seeded fixture is a separate snapshot. Without `--observe`, the API reads available telemetry and the persistent stores. [API and architecture](docs/architecture.md#dashboard-api-and-live-status)
+
+### Dashboard checks
+
+```sh
+python -m unittest discover -s tests -p test_dashboard.py -v
+npm --prefix dashboard run lint
+npm --prefix dashboard run typecheck
+npm --prefix dashboard test
+npm --prefix dashboard run build
+(cd dashboard && npx playwright install chromium)
+DASHBOARD_PYTHON="$PWD/.venv/bin/python" npm --prefix dashboard run test:e2e
+```
+
+Serving the export on a network address requires authentication, TLS, and an explicit allowed host. [Security and deployment](docs/security.md)

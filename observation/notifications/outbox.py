@@ -33,6 +33,7 @@ CREATE TABLE notifications (
     finished_at_ms INTEGER,
     delivered_at_ms INTEGER,
     last_failure TEXT,
+    retention_hold INTEGER NOT NULL DEFAULT 0,
     UNIQUE (provider, event_id)
 )
 """
@@ -51,7 +52,7 @@ class OutboxBusy(OutboxError):
 
 
 class Outbox(Protocol):
-    def enqueue(self, notice: Notice, providers: tuple[str, ...], now: int) -> None: ...
+    def enqueue(self, notice: Notice, providers: tuple[str, ...], now: int, *, protect: bool = False) -> None: ...
     def claim(self, provider: str, now: int, minimum_interval_ms: int) -> Delivery | None: ...
     def finish(self, delivery: Delivery, now: int, result: Result, retry_at_ms: int) -> bool: ...
 
@@ -97,8 +98,13 @@ class SQLiteOutbox:
                 con.execute("CREATE INDEX due ON notifications(provider, state, next_at_ms, created_at_ms)")
                 con.execute("CREATE INDEX retention ON notifications(finished_at_ms)")
                 con.execute(f"PRAGMA application_id={APPLICATION_ID}")
-                con.execute("PRAGMA user_version=1")
-            elif app != APPLICATION_ID or version != 1:
+                con.execute("PRAGMA user_version=2")
+            elif app == APPLICATION_ID and version == 1:
+                columns = {row[1] for row in con.execute("PRAGMA table_info(notifications)")}
+                if "retention_hold" not in columns:
+                    con.execute("ALTER TABLE notifications ADD COLUMN retention_hold INTEGER NOT NULL DEFAULT 0")
+                con.execute("PRAGMA user_version=2")
+            elif app != APPLICATION_ID or version != 2:
                 raise OutboxError("unsupported or unrecognized outbox database")
             if check and con.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
                 raise OutboxError("outbox integrity check failed")
@@ -125,10 +131,10 @@ class SQLiteOutbox:
     def _prune(self, con, now):
         # Preserve recent delivery attempts long enough to enforce provider cooldowns after restart.
         horizon = max(self.settings.retention_ms, *(item.minimum_interval_ms for item in self.settings.providers))
-        con.execute("DELETE FROM notifications WHERE finished_at_ms <= ? AND next_at_ms <= ?",
+        con.execute("DELETE FROM notifications WHERE retention_hold=0 AND finished_at_ms <= ? AND next_at_ms <= ?",
                     (now - horizon, now))
 
-    def enqueue(self, notice, providers, now):
+    def enqueue(self, notice, providers, now, *, protect=False):
         if not valid_notice(notice) or not valid_timestamp(now):
             raise OutboxError("invalid notification payload or outbox clock")
         known = {item.provider_id for item in self.settings.providers}
@@ -156,9 +162,9 @@ class SQLiteOutbox:
                 con.execute(
                     """INSERT INTO notifications (
                         notification_id, provider, event_id, sensor_id, detected_at_ms, monotonic_ms,
-                        recording_status, recording_id, created_at_ms, state, max_attempts, next_at_ms
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
-                    (notification_id, provider, event.event_id, *values, now, self.settings.max_attempts, now),
+                        recording_status, recording_id, created_at_ms, state, max_attempts, next_at_ms, retention_hold
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)""",
+                    (notification_id, provider, event.event_id, *values, now, self.settings.max_attempts, now, int(protect)),
                 )
                 available -= 1
                 inserted = True
@@ -169,6 +175,13 @@ class SQLiteOutbox:
                 page_size = con.execute("PRAGMA page_size").fetchone()[0]
                 if (pages - free_pages) * page_size > self.settings.database_bytes * 3 // 4:
                     raise OutboxFull("outbox database budget reserved for delivery updates")
+
+    def release_recording(self, event_id, providers):
+        with self._transaction() as con:
+            con.executemany(
+                "UPDATE notifications SET retention_hold=0 WHERE event_id=? AND provider=?",
+                [(event_id, name) for name in providers],
+            )
 
     def claim(self, provider, now, minimum_interval_ms):
         with self._transaction() as con:

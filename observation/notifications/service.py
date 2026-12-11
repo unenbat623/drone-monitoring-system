@@ -20,12 +20,13 @@ class EnqueueRequest:
 
 
 class DurableNotifier:
-    def __init__(self, outbox: Outbox, settings, *, clock=None):
+    def __init__(self, outbox: Outbox, settings, *, clock=None, recording_handoff=None):
         self.outbox = outbox
         self.notify_failures = settings.notify_failures
         self.providers = tuple(item.provider_id for item in settings.providers)
         self.clock = clock if clock is not None else Clock()
         self.request = None
+        self.recording_handoff = recording_handoff
 
     def send(self, event):
         return self.enqueue(Notice(event))
@@ -47,7 +48,10 @@ class DurableNotifier:
 
     def _persist(self, request):
         try:
-            self.outbox.enqueue(request.notice, self.providers, self.clock.utc_ms())
+            if request.notice.recording_status == "saved" and self.recording_handoff is not None:
+                self.recording_handoff(request.notice)
+            else:
+                self.outbox.enqueue(request.notice, self.providers, self.clock.utc_ms())
             request.status = Status.OK
         except OutboxFull:
             request.status = Status.FULL
@@ -145,9 +149,11 @@ class DeliveryService:
             processed += 1
         return processed
 
-    def run(self):
+    def run(self, reconcile=None):
         while not self.stopping.is_set():
             try:
+                if reconcile is not None:
+                    reconcile()
                 self.step()
                 self.storage_fault = False
             except OutboxError as error:

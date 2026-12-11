@@ -45,3 +45,7 @@ For physical recording, confirm stable device identity, observed disconnect beha
 | Arduino and ESP32 | Existing notifier and networking HALs with a portable outbox contract on the host side. Embedded persistence and physical network providers remain future integration work. |
 
 The delivery host needs persistent local storage with reliable SQLite locking, a synchronized UTC clock, a trusted certificate store, and connectivity to explicitly configured endpoints. Live provider accounts and physical network hardware were outside the test setup.
+
+## Phase 6 dashboard
+
+The host dashboard reads persistent stores and optional host engine health. The browser preview renders the project's grayscale YUV4MPEG2 subset. Other formats remain visible as metadata with playback unavailable. A browser build and host API tests establish software behavior. Physical camera, sensor, SD-card, and network integration still require the exact devices and bench verification.

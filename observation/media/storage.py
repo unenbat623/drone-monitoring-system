@@ -25,6 +25,10 @@ NAMESPACE = "drone-recordings-v1"
 OWNER = b"observation recording store v1\n"
 MARKER = ".transaction"
 METADATA = "metadata.json"
+RECEIPT = ".notification-receipt"
+RECEIPT_TEMP = ".notification-receipt.tmp"
+CORE_FILES = {MARKER, VIDEO, METADATA}
+ENTRY_FILES = CORE_FILES | {RECEIPT, RECEIPT_TEMP}
 ENTRY = re.compile(r"event-([0-9a-f]{64})")
 STAGING = re.compile(r"(pending|retired)-([0-9a-f]{32})")
 TOKEN = re.compile(rb"observation-v1 ([0-9a-f]{64}) ([0-9a-f]{32})\n")
@@ -123,7 +127,7 @@ class RecordingStore:
 
     def __init__(
         self, directory, *, quota_bytes, max_records, min_free_bytes=0,
-        retention_ms=0, evict_oldest=False, clock=None,
+        retention_ms=0, evict_oldest=False, clock=None, notification_providers=(),
     ):
         self.namespace = Path(directory) / NAMESPACE
         self.quota_bytes = quota_bytes
@@ -132,6 +136,7 @@ class RecordingStore:
         self.retention_ms = retention_ms
         self.evict_oldest = evict_oldest
         self.clock = clock if clock is not None else Clock()
+        self.notification_providers = tuple(sorted(notification_providers))
 
     @contextmanager
     def _open(self):
@@ -177,8 +182,8 @@ class RecordingStore:
         _, actual_id = self._token(path)
         if actual_id != recording_id:
             raise InvalidEntry("staging ID does not match")
-        files = self._safe_files(path, {MARKER, VIDEO, METADATA})
-        for name in (VIDEO, METADATA, MARKER):
+        files = self._safe_files(path, ENTRY_FILES)
+        for name in (VIDEO, METADATA, RECEIPT, RECEIPT_TEMP, MARKER):
             if name in files:
                 (path / name).unlink()
         path.rmdir()
@@ -192,11 +197,13 @@ class RecordingStore:
             raise InvalidEntry("recording integrity check failed")
         return metadata
 
-    def _scan(self, *, verify=True):
+    def _scan(self, *, verify=True, recover_staging=True):
         inventory = Inventory()
         for path in self.namespace.iterdir():
             staging = STAGING.fullmatch(path.name)
             if staging:
+                if not recover_staging:
+                    continue
                 try:
                     self._remove_staging(path, staging[2])
                     inventory.recovered += 1
@@ -207,7 +214,7 @@ class RecordingStore:
                 continue
             inventory.occupied_records += 1
             if _directory(path):
-                for name in (VIDEO, METADATA, MARKER):
+                for name in (VIDEO, METADATA, RECEIPT, RECEIPT_TEMP, MARKER):
                     if _regular(path / name):
                         inventory.occupied_bytes += (path / name).stat().st_size
             try:
@@ -225,7 +232,7 @@ class RecordingStore:
         key, recording_id = self._token(path)
         if path.name != f"event-{key}":
             raise InvalidEntry("unexpected event key")
-        if self._safe_files(path, {MARKER, VIDEO, METADATA}) != {MARKER, VIDEO, METADATA}:
+        if not CORE_FILES <= self._safe_files(path, ENTRY_FILES):
             raise InvalidEntry("incomplete recording")
         data = json.loads(_read_small(path / METADATA, 4096), object_pairs_hook=unique_json_fields)
         if (
@@ -242,6 +249,83 @@ class RecordingStore:
             inventory.free_bytes = shutil.disk_usage(self.namespace).free
             return inventory
 
+    def catalog(self):
+        if not os.path.lexists(self.namespace):
+            return Inventory()
+        with self._open():
+            result = self._scan(verify=False, recover_staging=False)
+            result.free_bytes = shutil.disk_usage(self.namespace).free
+            return result
+
+    def verified(self, event_id, read=None, *, recording_id=None):
+        path = self.namespace / f"event-{_event_key(event_id)}"
+        with self._open():
+            data = self._verify_entry(path)
+            if recording_id is not None and data["recording_id"] != recording_id:
+                raise InvalidEntry("recording ID changed")
+            if read is None:
+                return data
+            with (path / VIDEO).open("rb") as stream:
+                return read(stream)
+
+    @staticmethod
+    def _receipt(path, data):
+        receipt = path / RECEIPT
+        if not os.path.lexists(receipt):
+            return None
+        value = _read_small(receipt, 256).decode("ascii")
+        for state in ("enqueued", "released"):
+            if value == f"{data['recording_id']} {state}\n":
+                return state
+        raise InvalidEntry("invalid notification receipt")
+
+    def _write_receipt(self, path, data, state):
+        temporary = path / RECEIPT_TEMP
+        if _regular(temporary):
+            temporary.unlink()
+        _write(temporary, f"{data['recording_id']} {state}\n".encode("ascii"))
+        temporary.replace(path / RECEIPT)
+        _sync_directory(path)
+
+    def pending_intents(self, limit, *, after=None):
+        if not os.path.lexists(self.namespace):
+            return []
+        result = []
+        with self._open():
+            entries = sorted(path for path in self.namespace.iterdir() if ENTRY.fullmatch(path.name))
+            cursor = f"event-{_event_key(after)}" if after else ""
+            for path in sorted(entries, key=lambda entry: entry.name <= cursor):
+                try:
+                    data = self._index_entry(path)
+                    if data.get("notification_providers") and self._receipt(path, data) != "released":
+                        result.append(data["event_id"])
+                        if len(result) >= limit:
+                            break
+                except (OSError, ValueError, RecursionError):
+                    continue
+        return result
+
+    def reconcile_intent(self, event_id, enqueue, release, *, expected_id=None):
+        path = self.namespace / f"event-{_event_key(event_id)}"
+        with self._open():
+            data = self._index_entry(path)
+            if expected_id is not None and (
+                expected_id != data["recording_id"] or not data.get("notification_providers")
+            ):
+                raise InvalidEntry("recording receipt does not match a committed intent")
+            if not data.get("notification_providers"):
+                return False
+            state = self._receipt(path, data)
+            if state == "released":
+                return False
+            if state is None:
+                self._verify_entry(path)
+                enqueue(data)
+                self._write_receipt(path, data, "enqueued")
+            release(data)
+            self._write_receipt(path, data, "released")
+            return True
+
     def _expire(self, data, inventory):
         directory = self.namespace / f"event-{_event_key(data['event_id'])}"
         try:
@@ -249,7 +333,13 @@ class RecordingStore:
                 return
         except (OSError, ValueError, RecursionError):
             return
-        size = sum((directory / name).stat().st_size for name in (MARKER, VIDEO, METADATA))
+        if data.get("notification_providers"):
+            try:
+                if self._receipt(directory, data) != "released":
+                    return
+            except (OSError, ValueError):
+                return
+        size = sum((directory / name).stat().st_size for name in ENTRY_FILES if _regular(directory / name))
         retired = self.namespace / f"retired-{data['recording_id']}"
         if os.path.lexists(retired):
             return
@@ -300,7 +390,7 @@ class RecordingStore:
         try:
             size, digest = inspect_y4m(io.BytesIO(recording))
             with self._open():
-                return self._commit(info, recording, size, digest)
+                return self._commit(event, info, recording, size, digest)
         except (InvalidEntry, InvalidMedia, ValueError, RecursionError):
             return Status.INVALID
         except OSError as error:
@@ -310,17 +400,25 @@ class RecordingStore:
                 return Status.BUSY
             return Status.OFFLINE
 
-    def _commit(self, info, recording, size, digest):
+    def _commit(self, event, info, recording, size, digest):
+        detection = {"observed_at_utc_ms": event.observed_at_utc_ms, "monotonic_ms": event.monotonic_ms}
+
+        def expected(saved_at):
+            return manifest(info, size, digest, saved_at, detection=detection, providers=self.notification_providers)
+
         key = _event_key(info.event_id)
         destination = self.namespace / f"event-{key}"
         if os.path.lexists(destination):
             old = self._verify_entry(destination)
-            if old != manifest(info, size, digest, old["saved_at_utc_ms"]):
+            base = manifest(info, size, digest, old["saved_at_utc_ms"])
+            # A retry may reopen a pre-upgrade recording or use a changed provider profile.
+            claimed = {key: old[key] for key in base}
+            if claimed != base or old.get("detection", detection) != detection:
                 return Status.INVALID
             _sync_directory(self.namespace)
             return Status.OK
         now = utc(self.clock.utc_ms())
-        data = json.dumps(manifest(info, size, digest, now), sort_keys=True).encode("utf-8") + b"\n"
+        data = json.dumps(expected(now), sort_keys=True).encode("utf-8") + b"\n"
         marker = f"observation-v1 {key} {info.recording_id}\n".encode("ascii")
         inventory = self._scan(verify=False)
         if any(record["recording_id"] == info.recording_id for record in inventory.records):
@@ -335,7 +433,7 @@ class RecordingStore:
         _sync_directory(stage)
         stage.rename(destination)
         _sync_directory(self.namespace)
-        if self._verify_entry(destination) != manifest(info, size, digest, now):
+        if self._verify_entry(destination) != expected(now):
             return Status.INVALID
         return Status.OK
 

@@ -54,3 +54,12 @@
 | Webhook verification fails | Compute HMAC-SHA256 over the exact received UTF-8 request bytes using the configured secret. Check the TLS hostname and trust chain. |
 | MQTT rejects connection or times out | Verify the TLS endpoint, broker credentials and permissions, protocol support, and allowed topic. Install the optional Paho 2.x client. |
 | The outbox reports full or corrupt | Inspect counts with the status command. Preserve the database for repair or backup. Capacity depends on pending work and terminal retention. |
+
+## Dashboard and reconciliation checks
+
+- Install `requirements-dashboard.txt` alongside the developer requirements. Run `python -m unittest discover -s tests -p test_dashboard.py -v`.
+- Verify network-bind guards, HTTP Basic authentication, Host and CORS restrictions, bounded pagination, streaming, corrupt-file handling, and opaque recording IDs.
+- Kill a child process after its recording commit and before enqueue. Verify that a fresh worker reconstructs exactly one outbox entry and terminal retention cannot recreate a delivered notice.
+- In `dashboard`, run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
+- Install Chromium with `npx playwright install chromium` and run `npm run test:e2e`. Set `DASHBOARD_PYTHON` to the absolute path of the virtual environment's Python executable.
+- Browser checks use a temporary seeded dataset and verify keyboard navigation, responsive sizing, filters, pagination, recording verification, preview playback, and browser preferences. Set `DASHBOARD_SCREENSHOTS=1` to retain an overview image.

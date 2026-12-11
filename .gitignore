@@ -12,3 +12,10 @@ secrets/
 .coverage
 .coverage.*
 platformio.local.ini
+dashboard/node_modules/
+dashboard/.next/
+dashboard/out/
+dashboard/playwright-report/
+dashboard/test-results/
+dashboard/*.tsbuildinfo
+dashboard/next-env.d.ts

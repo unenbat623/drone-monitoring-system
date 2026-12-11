@@ -13,6 +13,7 @@ from observation.config import ConfigError
 from observation.media.__main__ import capture_once
 from observation.media.storage import RecordingStore
 from observation.notifications.outbox import OutboxError, SQLiteOutbox
+from observation.notifications.reconcile import Reconciler
 from observation.notifications.providers import MockProvider, ProviderSetupError, build_provider
 from observation.notifications.service import DeliveryService
 from platform_adapters.configuration import load_platform_config
@@ -123,7 +124,14 @@ def _work(profile):
     worker = DeliveryService(outbox, settings, providers, link)
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: worker.stop())
-    worker.run()
+    reconcile = None
+    if profile.media is not None:
+        store = RecordingStore(
+            profile.media.directory, quota_bytes=profile.core["storage_capacity_bytes"],
+            max_records=profile.core["storage_max_records"],
+        )
+        reconcile = Reconciler(store, outbox).tick
+    worker.run(reconcile)
     return {"status": "stopped", "network": worker.network, "recoveries": worker.recoveries}
 
 

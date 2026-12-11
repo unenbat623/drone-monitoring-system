@@ -55,14 +55,19 @@ def valid_capture(info):
     )
 
 
-def manifest(info, size, digest, saved_at):
-    return {
+def manifest(info, size, digest, saved_at, *, detection=None, providers=()):
+    data = {
         "schema_version": 1, "event_id": info.event_id, "recording_id": info.recording_id,
         "started_at_utc_ms": info.started_at_utc_ms, "ended_at_utc_ms": info.ended_at_utc_ms,
         "saved_at_utc_ms": saved_at, "sensor_id": info.sensor_id, "camera_id": info.camera_id,
         "recording_path": VIDEO, "recording_format": info.recording_format, "file_size": size,
         "capture_status": "complete", "save_status": "saved", "sha256": digest,
     }
+    if detection is not None:
+        data["detection"] = detection
+    if providers:
+        data["notification_providers"] = list(providers)
+    return data
 
 
 def valid_manifest(data):
@@ -73,13 +78,24 @@ def valid_manifest(data):
         size = data["file_size"]
         digest = data["sha256"]
         saved_at = data["saved_at_utc_ms"]
+        detection = data.get("detection")
+        providers = data.get("notification_providers", [])
         return (
             valid_capture(info)
+            and (detection is None or (
+                isinstance(detection, dict) and detection.keys() == {"observed_at_utc_ms", "monotonic_ms"}
+                and (detection["observed_at_utc_ms"] is None or utc(detection["observed_at_utc_ms"]) is not None)
+                and utc(detection["monotonic_ms"]) is not None
+            ))
+            and isinstance(providers, list) and len(providers) <= 8
+            and all(identifier(name) for name in providers)
+            and providers == sorted(set(providers))
+            and (not providers or detection is not None)
             and type(size) is int and size > 0
             and identifier(digest, CHECKSUM)
             and (saved_at is None or utc(saved_at) is not None)
             and type(data["schema_version"]) is int
-            and data == manifest(info, size, digest, saved_at)
+            and data == manifest(info, size, digest, saved_at, detection=detection, providers=providers)
         )
     except (KeyError, TypeError):
         return False

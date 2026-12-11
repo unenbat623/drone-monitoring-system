@@ -43,7 +43,7 @@ class Engine:
         self, config: Config, sensors: dict[str, Sensor], *,
         camera: Camera | None = None, storage: Storage | None = None,
         notifier: Notifier | None = None, motor: ResettableMotor | None = None,
-        watchdog: Watchdog | None = None, clock=None,
+        watchdog: Watchdog | None = None, clock=None, on_detection=None,
     ):
         if sensors.keys() != config.sensor_thresholds.keys():
             raise ValueError("sensor adapters must match the configured sensor IDs")
@@ -89,6 +89,7 @@ class Engine:
         self.shutdown_deadline = 0
         self.dropped = 0
         self.next_sensor = 0
+        self.on_detection = on_detection
 
     def _utc(self):
         value = self.clock.utc_ms()
@@ -155,12 +156,17 @@ class Engine:
 
     def _accept(self, name, sample, now):
         threshold = self.config.sensor_thresholds[name]
+        confidence = None
         if isinstance(sample, Reading):
             sample_id = sample.sample_id
-            if type(sample.level) is not int or not -(2**31) <= sample.level < 2**31:
+            confidence = sample.confidence
+            if (
+                (sample.level is not None and (type(sample.level) is not int or not -(2**31) <= sample.level < 2**31))
+                or (confidence is not None and (type(confidence) not in (int, float) or not 0 <= confidence <= 1))
+            ):
                 self._log("sensor", "INVALID_SAMPLE", severity="WARNING")
                 return
-            if threshold is not None and sample.level < threshold:
+            if threshold is not None and (sample.level is None or sample.level < threshold):
                 return
         elif isinstance(sample, Event) and threshold is None:
             sample_id = sample.event_id
@@ -191,7 +197,13 @@ class Engine:
             self._log("queue", "QUEUE_FULL", severity="WARNING")
             return
         health.last_accepted = now
-        self.queue.append(Event(uuid4().hex, name, self._utc(), now - self.started))
+        event = Event(uuid4().hex, name, self._utc(), now - self.started)
+        self.queue.append(event)
+        if self.on_detection is not None:
+            try:
+                self.on_detection(event, confidence)
+            except Exception:
+                self._log("history", "DETECTION_HISTORY_UNAVAILABLE", severity="WARNING")
 
     def _attempt(self, now, component, call):
         if self.operation is None:
