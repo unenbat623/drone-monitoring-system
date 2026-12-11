@@ -1,0 +1,41 @@
+name: observation-host
+x-observation: &observation
+  image: observation-host:0.7.0-rc.1
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+    args:
+      OBS_BUILD_REV: ${OBS_BUILD_REV:-unknown}
+  init: true
+  read_only: true
+  restart: "on-failure:3"
+  stop_grace_period: 30s
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=32m
+  environment:
+    OBS_DEPLOYMENT: /etc/observation/deployment.json
+    OBS_DASHBOARD_USER_FILE: /etc/observation/dashboard-user
+    OBS_DASHBOARD_PASSWORD_FILE: /etc/observation/dashboard-password
+  volumes:
+    - observation-state:/var/lib/observation
+    - ${OBS_CONTAINER_CONFIG_DIR:-../config/deploy.local}:/etc/observation:ro
+services:
+  dashboard:
+    <<: *observation
+    command: [serve]
+    ports:
+      - "127.0.0.1:8765:8765"
+    healthcheck:
+      test: ["CMD", "python", "-m", "observation.production", "health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+  notifications:
+    <<: *observation
+    command: [notify]
+    profiles: [notifications]
+volumes:
+  observation-state:

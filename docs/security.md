@@ -24,3 +24,13 @@ Serve it only on the intended private network. For a TLS reverse proxy, keep Fas
 - SQLite outbox permissions and recording namespace protection still apply. Give the dashboard only its designated recording and database directories. Back up both stores together to preserve notification receipts.
 
 The dashboard provides one operator credential pair. Account management, SSO, and per-user roles are outside this deployment. Configure client allowlists and rate limiting at the reverse proxy or host firewall. Keep Next.js development mode on loopback.
+
+## Production pre-release checklist
+
+- Keep the standard bind on loopback. If network access is needed, configure an explicitly allowed host, provision TLS material, and restrict client access at the network boundary. The packaged service enforces TLS 1.2 or newer.
+- Provision a unique dashboard credential pair through a private environment or credential files. The production entry point requires authentication even on loopback. Basic authentication is stateless. Rotate shared credentials and restart the dashboard to end existing sessions.
+- Check that diagnostics, media, and exported assets reject unauthenticated requests. The packaged rate limiter applies an independent cap to failed authentication and bounds the client registry. It uses direct socket addresses. A reverse proxy requires its own client-IP rate limits.
+- Run the container as its non-root UID with dropped capabilities and a read-only root. Restrict service and backup directories to the service or operator. Separate each environment's provider credentials.
+- Review dependency audit findings before upgrading. Run `pip-audit --disable-pip --require-hashes -r deploy/requirements.lock` and `npm --prefix dashboard audit`. Audit results are point-in-time and depend on the advisory sources.
+- Protect backups separately from the live host. Checksums detect corruption. Verify the backup's origin through your trusted backup channel or signing policy. Restore in isolation before switching the active deployment.
+- Preserve degraded diagnostics and journals during investigation. Do not clear an outbox or remove a corrupt recording to make a health check pass. Administration and backup commands use operating-system access, not dashboard privileges.

@@ -117,6 +117,7 @@ class Inventory:
     records: list[dict] = field(default_factory=list)
     corrupt: int = 0
     recovered: int = 0
+    partial: int = 0
     occupied_bytes: int = 0
     occupied_records: int = 0
     free_bytes: int | None = None
@@ -127,7 +128,7 @@ class RecordingStore:
 
     def __init__(
         self, directory, *, quota_bytes, max_records, min_free_bytes=0,
-        retention_ms=0, evict_oldest=False, clock=None, notification_providers=(),
+        retention_ms=0, evict_oldest=False, clock=None, notification_providers=(), preserve_partials=False,
     ):
         self.namespace = Path(directory) / NAMESPACE
         self.quota_bytes = quota_bytes
@@ -137,6 +138,7 @@ class RecordingStore:
         self.evict_oldest = evict_oldest
         self.clock = clock if clock is not None else Clock()
         self.notification_providers = tuple(sorted(notification_providers))
+        self.preserve_partials = preserve_partials
 
     @contextmanager
     def _open(self):
@@ -202,7 +204,13 @@ class RecordingStore:
         for path in self.namespace.iterdir():
             staging = STAGING.fullmatch(path.name)
             if staging:
-                if not recover_staging:
+                if not recover_staging or self.preserve_partials:
+                    inventory.partial += 1
+                    if self.preserve_partials and _directory(path):
+                        inventory.occupied_records += 1
+                        for name in ENTRY_FILES:
+                            if _regular(path / name):
+                                inventory.occupied_bytes += (path / name).stat().st_size
                     continue
                 try:
                     self._remove_staging(path, staging[2])

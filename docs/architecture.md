@@ -109,3 +109,11 @@ FastAPI serves the exported Next.js App Router pages and `/api/v1` together. Opt
 | `/stream` | Read-only SSE status snapshots |
 
 Each route in the table is relative to `/api/v1`. Page size is capped at 100. Preview uses the verified recording identity and converts at most 20 frames into bounded grayscale data for a browser canvas. It never serves the recording directory or a user-selected filename. Live preferences are browser-local. [Deployment and security](security.md)
+
+## Host deployment and recovery
+
+The pre-release host package uses Python 3.11 with a hash-pinned package lock and a Node 24 dashboard builder using the committed npm lock. The optional multi-stage image runs the exported dashboard and FastAPI as an unprivileged user. The launcher separates the dashboard and notification worker, each with a file lock and service-manager restart limits. The same versioned deployment settings apply to local, container, and systemd operation. Physical devices stay outside the packaged mock deployment.
+
+Operational diagnostics aggregate sanitized engine, disk, and SQLite state with system and process CPU/RAM measurements. The dashboard exposes recent snapshots only after authentication. The latest 120 samples are retained locally across restart, and notification state changes have a separate bounded history. A stale backup is surfaced in diagnostics. Unavailable stores, disk pressure, and adapter errors distinguish degraded service from an unavailable API.
+
+Backup takes the recording lock across media and SQLite acquisition so receipts and the recording-to-outbox boundary are consistent. The SQLite online backup API captures committed pages and the archive tracks checksums for every included file. Restore validates file inventory, hashes, configuration, SQLite integrity, and recording structure before publishing a new data tree. Existing service state stays in place. [Operator handbook](operator-handbook.md#backup-restore-and-rollback) · [SQLite backup mechanism](https://docs.python.org/3.11/library/sqlite3.html#sqlite3.Connection.backup)

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "profile": "/opt/observation/current/config/notifications.example.json",
+  "data_dir": "/var/lib/observation",
+  "ui_directory": "/opt/observation/current/dashboard/out",
+  "bind": "127.0.0.1",
+  "port": 8765,
+  "allowed_hosts": ["127.0.0.1", "localhost"],
+  "health_host": "127.0.0.1",
+  "observe": false,
+  "shutdown_seconds": 15
+}

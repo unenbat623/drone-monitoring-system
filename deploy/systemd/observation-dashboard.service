@@ -1,0 +1,38 @@
+[Unit]
+Description=Observation host dashboard
+After=local-fs.target
+StartLimitIntervalSec=120
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=observation
+Group=observation
+WorkingDirectory=/opt/observation/current
+Environment=OBS_DEPLOYMENT=/etc/observation/deployment.json
+Environment=OBS_PYTHON=/opt/observation/current/.venv/bin/python
+Environment=OBS_DASHBOARD_USER_FILE=%d/dashboard-user
+Environment=OBS_DASHBOARD_PASSWORD_FILE=%d/dashboard-password
+LoadCredential=dashboard-user:/etc/observation/credentials/dashboard-user
+LoadCredential=dashboard-password:/etc/observation/credentials/dashboard-password
+ExecStartPre=/opt/observation/current/deploy/start.sh validate
+ExecStart=/opt/observation/current/deploy/start.sh serve
+Restart=on-failure
+RestartPreventExitStatus=78
+RestartSec=5s
+TimeoutStopSec=30s
+StateDirectory=observation
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

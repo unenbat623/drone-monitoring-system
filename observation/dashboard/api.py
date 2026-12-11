@@ -52,16 +52,23 @@ def _page(rows, limit, offset):
 
 
 def create_app(data, *, credentials=None, allowed_hosts=("localhost", "127.0.0.1"), cors_origin=None,
-               ui_directory=None, interval=2.0, stream_events=30):
+               ui_directory=None, interval=2.0, stream_events=30, diagnostics=None, rate_limit=None):
+    if diagnostics is not None and not credentials:
+        raise ValueError("operational diagnostics require authentication")
+
     @asynccontextmanager
     async def lifespan(_app):
         await asyncio.to_thread(data.refresh)
+        if diagnostics is not None:
+            await asyncio.to_thread(diagnostics.sample)
 
         async def refresh():
             while True:
                 if data.reconciler:
                     await asyncio.to_thread(data.reconciler.tick)
                 await asyncio.to_thread(data.refresh)
+                if diagnostics is not None:
+                    await asyncio.to_thread(diagnostics.sample)
                 await asyncio.sleep(interval)
 
         task = asyncio.create_task(refresh())
@@ -82,6 +89,7 @@ def create_app(data, *, credentials=None, allowed_hosts=("localhost", "127.0.0.1
     @app.middleware("http")
     async def protect(request, call_next):
         length = request.headers.get("content-length", "0")
+        authenticated = expected is None or _authorized(request.headers.get("authorization", ""), expected)
         if (
             not length.isascii() or not length.isdecimal() or len(length) > 6 or int(length) > 0
             or request.headers.get("transfer-encoding") or len(request.scope["query_string"]) > 1024
@@ -90,7 +98,9 @@ def create_app(data, *, credentials=None, allowed_hosts=("localhost", "127.0.0.1
             response = JSONResponse({"detail": "Request exceeds dashboard limits"}, status_code=413)
         elif request.method not in {"GET", "HEAD", "OPTIONS"}:
             response = JSONResponse({"detail": "Dashboard is read-only"}, status_code=405)
-        elif expected is not None and not _authorized(request.headers.get("authorization", ""), expected):
+        elif rate_limit is not None and not rate_limit(request, authenticated):
+            response = JSONResponse({"detail": "Rate limit reached"}, status_code=429, headers={"Retry-After": "8"})
+        elif not authenticated:
             response = JSONResponse({"detail": "Authentication required"}, status_code=401,
                                     headers={"WWW-Authenticate": 'Basic realm="Observation", charset="UTF-8"'})
         else:
@@ -115,7 +125,9 @@ def create_app(data, *, credentials=None, allowed_hosts=("localhost", "127.0.0.1
 
     @app.get(PREFIX + "/health", response_model=HealthView)
     def health():
-        return HealthView(status="degraded" if data.snapshot.degraded else "ok", simulation=data.simulation)
+        issues = diagnostics.current.get("issues", []) if diagnostics is not None else []
+        degraded = data.snapshot.degraded or any(issue != "BACKUP_STALE" for issue in issues)
+        return HealthView(status="degraded" if degraded else "ok", simulation=data.simulation)
 
     @app.get(PREFIX + "/status", response_model=StatusView)
     def status():
@@ -202,6 +214,11 @@ def create_app(data, *, credentials=None, allowed_hosts=("localhost", "127.0.0.1
                 yield "event: status\ndata: " + data.snapshot.status.model_dump_json() + "\n\n"
 
         return StreamingResponse(events(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
+
+    if diagnostics is not None:
+        @app.get(PREFIX + "/diagnostics")
+        def operational_diagnostics():
+            return diagnostics.snapshot()
 
     if ui_directory is not None:
         root = Path(ui_directory).resolve()

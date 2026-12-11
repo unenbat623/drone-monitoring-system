@@ -9,8 +9,8 @@ from observation.dashboard.history import HistorySink
 
 
 class DashboardRuntime:
-    def __init__(self, profile, history):
-        self.factory = PlatformFactory()
+    def __init__(self, profile, history, *, factory=None):
+        self.factory = factory if factory is not None else PlatformFactory()
         self.profile = profile
         self.adapters = self.factory.open(profile)
         self.history = history
@@ -24,11 +24,12 @@ class DashboardRuntime:
     def start(self):
         self.thread.start()
 
-    def close(self):
+    def close(self, timeout=3):
         self.stop.set()
-        self.thread.join(2)
+        self.thread.join(max(0, timeout - 1))
         if self.sink:
-            self.sink.close()
+            self.sink.close(timeout=min(1, timeout))
+        return not self.thread.is_alive()
 
     def _update(self):
         self.health = self.engine.health()
