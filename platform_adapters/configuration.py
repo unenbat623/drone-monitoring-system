@@ -9,6 +9,7 @@ from typing import Mapping
 from observation.config import IDENTIFIER, Config, ConfigError, read_json_config
 
 from observation.media.settings import MediaSettings
+from observation.notifications.settings import NotificationSettings
 
 PLATFORMS = ("native", "raspberry-pi", "arduino", "esp32")
 DRIVER_FLAGS = {
@@ -30,6 +31,7 @@ class PlatformConfig:
     drivers: Mapping[str, str]
     tilt_limits: tuple[int, int] | None
     media: MediaSettings | None = None
+    notifications: NotificationSettings | None = None
 
     @classmethod
     def desktop(cls, core):
@@ -51,7 +53,7 @@ class PlatformConfig:
             return cls.desktop(Config.parse(raw))
         if platform not in PLATFORMS:
             raise ConfigError("unknown platform profile")
-        if raw.keys() - {"platform", "gpio", "core", "drivers", "tilt_limits_milli", "media"}:
+        if raw.keys() - {"platform", "gpio", "core", "drivers", "tilt_limits_milli", "media", "notifications"}:
             raise ConfigError("platform profile contains an unknown field")
         if raw.get("gpio", {}) != {}:
             raise ConfigError("gpio must be an empty object")
@@ -91,9 +93,19 @@ class PlatformConfig:
             capture_budget = len(header) + frames * (media.width * media.height + 6)
             if capture_budget > min(core["max_recording_bytes"], 64 * 1024 * 1024):
                 raise ConfigError("configured media capture exceeds the desktop or core byte limit")
+        notifications = NotificationSettings.parse(raw["notifications"]) if "notifications" in raw else None
+        if drivers.get("notifier") == "durable-outbox":
+            if notifications is None or platform not in ("native", "raspberry-pi"):
+                raise ConfigError("durable-outbox requires host notification settings")
+            if core["camera_enabled"] and not uses_file_storage:
+                raise ConfigError("durable recording notifications require integrity-checked file-storage")
+            if choices.get("network") not in ("mock-network", "host-network"):
+                raise ConfigError("durable-outbox requires a configured host or mock network")
+        elif notifications is not None:
+            raise ConfigError("notification settings require the durable-outbox driver")
         return cls(
             platform, core, MappingProxyType(dict(sensors)), MappingProxyType(drivers),
-            tuple(tilt) if platform == "native" else None, media,
+            tuple(tilt) if platform == "native" else None, media, notifications,
         )
 
 

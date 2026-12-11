@@ -10,6 +10,8 @@ from observation.hal import Status
 from observation.media.camera import OpenCVFrames, RecordingCamera, SyntheticFrames
 from observation.media.storage import FileStorage, RecordingStore
 from observation.mock import MockCamera, MockStorage, MockWatchdog
+from observation.notifications.outbox import SQLiteOutbox
+from observation.notifications.service import DurableNotifier, HostLink
 from platform_adapters.configuration import ROLES, PlatformConfig
 from platform_adapters.desktop import DesktopNotifier, DesktopSensor, MockLink, MockPanTilt
 from platform_adapters.motion import LimitedPanTilt
@@ -125,8 +127,9 @@ def default_registry():
     embedded = ("arduino", "esp32")
     pi = ("raspberry-pi",)
     physical = (*embedded, *pi)
+    hosts = (*desktop, *pi)
     return DriverRegistry((
-        DriverSpec("sensor", "mock-event", desktop,
+        DriverSpec("sensor", "mock-event", hosts,
                    lambda ctx: DesktopSensor(ctx.sensor_id, ctx.core["queue_capacity"]), ("presence",)),
         DriverSpec("camera", "mock-camera", desktop, lambda ctx: MockCamera(), recording=True),
         DriverSpec("camera", "synthetic-camera", desktop, _recording_camera, recording=True),
@@ -138,7 +141,11 @@ def default_registry():
         DriverSpec("motor", "mock-motor", desktop, _mock_motor),
         DriverSpec("storage", "mock-storage", desktop,
                    lambda ctx: MockStorage(ctx.core["storage_capacity_bytes"], ctx.core["storage_max_records"])),
-        DriverSpec("network", "mock-network", desktop, lambda ctx: MockLink(ctx.core["simulation_online"])),
+        DriverSpec("network", "mock-network", hosts, lambda ctx: MockLink(ctx.core["simulation_online"])),
+        DriverSpec("network", "host-network", hosts, lambda ctx: HostLink()),
+        DriverSpec("notifier", "durable-outbox", hosts,
+                   lambda ctx: DurableNotifier(SQLiteOutbox(ctx.profile.notifications), ctx.profile.notifications),
+                   network_required=True),
         DriverSpec("notifier", "mock-notifier", desktop,
                    lambda ctx: DesktopNotifier(ctx.network), network_required=True),
         DriverSpec("watchdog", "mock-watchdog", desktop, lambda ctx: MockWatchdog()),
@@ -238,7 +245,9 @@ class PlatformFactory:
             except Exception:
                 status = Status.FAULT
             report["network"]["available"] = status in (Status.OK, Status.OFFLINE, Status.IDLE, Status.BUSY)
-            report["network"]["connected"] = status is Status.OK
+            report["network"]["connected"] = (
+                None if status in (Status.IDLE, Status.BUSY) else status is Status.OK
+            )
         return report
 
     def _require(self, role, driver, platform):

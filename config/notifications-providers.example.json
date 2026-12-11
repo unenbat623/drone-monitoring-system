@@ -1,0 +1,65 @@
+{
+  "platform": "native",
+  "gpio": {},
+  "core": {
+    "sensor_thresholds": {
+      "demo-sensor": null
+    },
+    "recording_ms": 500,
+    "max_recording_bytes": 65536,
+    "storage_capacity_bytes": 8388608,
+    "storage_max_records": 100,
+    "operation_timeout_ms": 2000,
+    "retry_limit": 1,
+    "retry_backoff_ms": 50,
+    "notifications_enabled": true,
+    "simulation_online": false
+  },
+  "drivers": {
+    "sensors": {
+      "demo-sensor": "mock-event"
+    },
+    "camera": "synthetic-camera",
+    "storage": "file-storage",
+    "watchdog": "mock-watchdog",
+    "notifier": "durable-outbox",
+    "network": "host-network"
+  },
+  "media": {
+    "directory": "artifacts/host-recordings",
+    "width": 64,
+    "height": 48,
+    "fps": 10,
+    "camera_id": "demo-camera",
+    "min_free_bytes": 1048576,
+    "retention_ms": 0,
+    "evict_oldest": false
+  },
+  "notifications": {
+    "database": "artifacts/host-notifications/outbox.sqlite3",
+    "providers": {
+      "telegram-private": {
+        "kind": "telegram",
+        "token_env": "OBS_TELEGRAM_TOKEN",
+        "chat_id_env": "OBS_TELEGRAM_CHAT_ID",
+        "minimum_interval_ms": 1000
+      },
+      "signed-webhook": {
+        "kind": "webhook",
+        "url_env": "OBS_WEBHOOK_URL",
+        "secret_env": "OBS_WEBHOOK_SECRET",
+        "minimum_interval_ms": 250
+      },
+      "broker": {
+        "kind": "mqtt",
+        "host": "broker.example.invalid",
+        "topic": "observation/events",
+        "username_env": "OBS_MQTT_USERNAME",
+        "password_env": "OBS_MQTT_PASSWORD",
+        "minimum_interval_ms": 250
+      }
+    },
+    "capacity": 128,
+    "notify_failures": true
+  }
+}

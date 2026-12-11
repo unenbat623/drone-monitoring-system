@@ -35,3 +35,13 @@ Record actual wiring, versions, and bench results alongside each compatibility c
 | Local filesystem and SD | Atomic local-file storage tested with host temporary directories. SD remains an interface pending card, bus, filesystem, and power-loss validation. |
 
 For physical recording, confirm stable device identity, observed disconnect behavior, capture format and timing, frame buffer lifetime, storage write throughput, filesystem rename and flush guarantees, and the power-loss recovery procedure. [Recording architecture](architecture.md#recording-and-persistent-storage)
+
+## Phase 5 notification support
+
+| Runtime | Notification support |
+| --- | --- |
+| Desktop Python | SQLite outbox and mock delivery exercised end to end. HTTPS and TLS MQTT transports tested with injected clients. |
+| Raspberry Pi Python | Uses the same host outbox and transport code when the runtime profile matches. Physical networking, clock synchronization and storage durability require deployment verification. |
+| Arduino and ESP32 | Existing notifier and networking HALs with a portable outbox contract on the host side. Embedded persistence and physical network providers remain future integration work. |
+
+The delivery host needs persistent local storage with reliable SQLite locking, a synchronized UTC clock, a trusted certificate store, and connectivity to explicitly configured endpoints. Live provider accounts and physical network hardware were outside the test setup.

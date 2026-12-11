@@ -74,3 +74,12 @@ class Orientation:
 
 class PanTiltControl(ResettableMotor, Protocol):
     def move_to(self, orientation: Orientation) -> Status: ...
+
+
+@dataclass(frozen=True)
+class Notice:
+    """Local recording outcome accompanying a notification handoff."""
+
+    event: Event
+    recording_status: str = "not_requested"
+    recording_id: str | None = None

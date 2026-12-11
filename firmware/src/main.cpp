@@ -39,7 +39,8 @@ void check_core() {
     assert(can_transition(State::saving, State::recovering));
     assert(can_transition(State::recovering, State::saving));
     assert(can_transition(State::recording, State::emergency_stop));
-    assert(!can_transition(State::recording, State::notifying));
+    assert(can_transition(State::recording, State::notifying));
+    assert(!can_transition(State::recording, State::observing));
     assert(!can_transition(State::emergency_stop, State::idle));
     assert(can_transition(State::emergency_stop, State::initializing));
 }

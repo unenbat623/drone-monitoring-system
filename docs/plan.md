@@ -6,8 +6,8 @@
 | 2 (complete) | Implement the Python controller, strict runtime configuration, diagnostics and fault recovery. Add fixed-capacity C++ ingress and transition checks. | Exercise offline operation, cancellation, emergency stop, and recovery with a fake clock. |
 | 3 (complete) | Add Arduino, ESP32, Raspberry Pi, and desktop profiles, capability reports, driver factories, and transport seams. | Verify desktop and native workflows. Keep unverified physical implementations disabled. |
 | 4 (complete for host) | Add bounded video capture workers, versioned metadata, and transactional filesystem storage. | Verify synthetic capture, integrity, quota, retention, and restart recovery. Physical camera and SD support require bench tests. |
-| 5 | Add Telegram, MQTT, and webhook backends with persistent retry and cooldown. | Verify throttling, redelivery, and offline recovery with simulated endpoints. |
+| 5 (complete for host) | Add a bounded SQLite outbox, Telegram, HTTPS webhook, MQTT and mock providers, and offline recovery. | Verify durable restart, throttling and failure classification with fake providers and the offline demo. |
 | 6 | Build the simulation dashboard and expand fault tests. | Exercise manual controls and failures end to end without hardware. |
 | 7 | Document verified wiring, deployment, and maintenance once hardware is supplied. | Run the acceptance checklist on each documented setup. |
 
-Phase 5 can use the existing save-before-notify transition and committed event IDs to build a persistent notification outbox. Real providers still require explicit endpoint configuration, credential provisioning, and delivery tests.
+Phase 6 can build the simulation dashboard around engine state, committed recording metadata, and sanitized outbox status. Keep live endpoints disabled in integration tests and add fault injection across worker restart, backlog pressure, and capture or storage failure.

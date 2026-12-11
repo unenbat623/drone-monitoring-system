@@ -335,6 +335,8 @@ class RecordingStore:
         _sync_directory(stage)
         stage.rename(destination)
         _sync_directory(self.namespace)
+        if self._verify_entry(destination) != manifest(info, size, digest, now):
+            return Status.INVALID
         return Status.OK
 
 
@@ -353,6 +355,12 @@ class FileStorage:
         self.store = store
         self.request = None
         self.last_status = Status.IDLE
+        self.last_receipt = None
+
+    def confirmed_recording_id(self, event):
+        if self.last_receipt is not None and self.last_receipt[0] == event:
+            return self.last_receipt[1]
+        return None
 
     def volume_status(self):
         return self.last_status
@@ -365,6 +373,8 @@ class FileStorage:
             self.request = None
             self.last_status = request.result
             if request.event == event and request.recording is recording:
+                if request.result is Status.OK and isinstance(recording, RecordedBytes):
+                    self.last_receipt = (event, recording.info.recording_id)
                 return self.last_status
         request = WriteRequest(event, recording)
         Thread(target=self._write, args=(request,), daemon=True, name="observation-storage").start()

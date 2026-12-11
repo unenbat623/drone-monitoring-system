@@ -21,7 +21,7 @@ TRANSITIONS = {
     State.IDLE: {State.EVENT_DETECTED, State.ERROR},
     State.EVENT_DETECTED: {State.OBSERVING, State.IDLE},
     State.OBSERVING: {State.RECORDING, State.NOTIFYING, State.RECOVERING, State.IDLE, State.ERROR},
-    State.RECORDING: {State.SAVING, State.RECOVERING, State.ERROR, State.IDLE},
+    State.RECORDING: {State.SAVING, State.NOTIFYING, State.RECOVERING, State.ERROR, State.IDLE},
     State.SAVING: {State.NOTIFYING, State.IDLE, State.RECOVERING, State.ERROR},
     State.NOTIFYING: {State.IDLE, State.RECOVERING},
     State.RECOVERING: {

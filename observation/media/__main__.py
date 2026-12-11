@@ -24,6 +24,11 @@ def run(profile):
     ):
         raise ConfigError("the offline demo requires mock sensors, a synthetic camera and file storage")
 
+    return capture_once(profile)
+
+
+def capture_once(profile):
+    """Capture one synthetic fixture using a selected desktop profile."""
     adapters = PlatformFactory(runtime="native").open(profile)
     clock = Clock()
     engine = adapters.engine(clock=clock)

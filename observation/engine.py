@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 from observation.config import IDENTIFIER, Config
-from observation.hal import Camera, Event, Notifier, Orientation, Reading, ResettableMotor, Sensor, Status, Watchdog, Storage
+from observation.hal import Camera, Event, Notice, Notifier, Orientation, Reading, ResettableMotor, Sensor, Status, Watchdog, Storage
 from observation.state import State, can_transition
 
 LOGGER = logging.getLogger(__name__)
@@ -76,6 +76,10 @@ class Engine:
         self.retry_at = 0
         self.deadline = 0
         self.notify_at = 0
+        self.notice = None
+        self.failure_notice = None
+        self.failure_deadline = 0
+        self.durable_notifications = callable(getattr(self.adapters["notifier"], "enqueue", None))
         self.cleanup = None
         self.cleanup_at = 0
         self.motor_stop_pending = False
@@ -220,14 +224,52 @@ class Engine:
     def _finish(self):
         self.operation = None
         self.recording = None
+        self.notice = None
         self._transition(State.IDLE)
         self.event = None
 
-    def _notify_or_finish(self, now):
-        if self.adapters["notifier"] is not None and not self.closing and now >= self.notify_at:
+    def _notify_or_finish(self, now, *, recording_status="not_requested", recording_id=None):
+        failed = recording_status == "failed"
+        if self.durable_notifications and (
+            not failed or getattr(self.adapters["notifier"], "notify_failures", False)
+        ):
+            self.notice = Notice(self.event, recording_status, recording_id)
+            self._transition(State.NOTIFYING)
+        elif not self.durable_notifications and not failed and (
+            self.adapters["notifier"] is not None and not self.closing and now >= self.notify_at
+        ):
             self._transition(State.NOTIFYING)
         else:
             self._finish()
+
+    def _recording_id(self):
+        getter = getattr(self.adapters["storage"], "confirmed_recording_id", None)
+        if callable(getter):
+            try:
+                return getter(self.event)
+            except Exception:
+                self._log("storage", "STORAGE_RECEIPT_FAILED", severity="ERROR")
+        return None
+
+    def _recording_failed(self, now):
+        if not self.camera_open:
+            self._notify_or_finish(now, recording_status="failed")
+            return
+        if self.durable_notifications and getattr(self.adapters["notifier"], "notify_failures", False):
+            self.failure_notice = Notice(self.event, "failed")
+            self.failure_deadline = now + self.config["operation_timeout_ms"]
+        self._enter_error()
+
+    def _flush_failure_notice(self, now):
+        if self.failure_notice is None:
+            return
+        status = self._status("notifier", "enqueue", self.failure_notice) if now < self.failure_deadline else None
+        if status is Status.BUSY:
+            return
+        if status is not Status.OK:
+            code = status.name if status is not None else "TIMEOUT"
+            self._log("notifier", f"FAILURE_NOTICE_{code}", severity="ERROR")
+        self.failure_notice = None
 
     def _stop_camera(self):
         status, data = self._status("camera", "stop", pair=True)
@@ -261,27 +303,29 @@ class Engine:
                 self.deadline = now + self.config["recording_ms"]
                 self._transition(State.RECORDING)
             elif result is Status.FAULT:
-                self._enter_error()
+                self._recording_failed(now)
         elif self.state is State.RECORDING and (self.closing or now >= self.deadline):
             result = self._attempt(now, "camera_stop", self._stop_camera)
             if result is Status.OK:
                 self._transition(State.SAVING)
             elif result is Status.FAULT:
-                if self.camera_open:
-                    self._enter_error()
-                else:
-                    self._finish()
+                self._recording_failed(now)
         elif self.state is State.SAVING:
             result = self._attempt(
                 now, "storage", lambda: self._status("storage", "save", self.event, self.recording)
             )
             if result is Status.OK:
                 self.recording = None
-                self._notify_or_finish(now)
+                recording_id = self._recording_id() if self.durable_notifications else None
+                self._notify_or_finish(
+                    now, recording_status="saved" if recording_id is not None else "unverified",
+                    recording_id=recording_id,
+                )
             elif result is Status.FAULT:
-                self._finish()
+                self._notify_or_finish(now, recording_status="failed")
         elif self.state is State.NOTIFYING:
-            result = self._attempt(now, "notifier", lambda: self._status("notifier", "send", self.event))
+            method, payload = ("enqueue", self.notice) if self.durable_notifications else ("send", self.event)
+            result = self._attempt(now, "notifier", lambda: self._status("notifier", method, payload))
             if result is not Status.BUSY:
                 self.notify_at = now + self.config["notification_cooldown_ms"]
                 self._finish()
@@ -341,6 +385,8 @@ class Engine:
         if self.closed or self.state is State.EMERGENCY_STOP:
             return
         self._transition(State.EMERGENCY_STOP, log=False)
+        self.failure_notice = None
+        self.notice = None
         self.operation = None
         self.queue.clear()
         self._begin_cleanup()
@@ -357,7 +403,7 @@ class Engine:
     def reset(self):
         if self.closing or self.closed or self.state not in (State.ERROR, State.EMERGENCY_STOP):
             return Status.DISABLED
-        if self.camera_open or self.motor_stop_pending or self.motor_stop_failed:
+        if self.camera_open or self.motor_stop_pending or self.motor_stop_failed or self.failure_notice is not None:
             return Status.BUSY
         if self.adapters["motor"] is not None:
             result = self._status("motor", "reset")
@@ -407,10 +453,13 @@ class Engine:
             return
         if self.state in (State.ERROR, State.EMERGENCY_STOP):
             self._clean(now)
-            self.closed = not self.camera_open
+            self._flush_failure_notice(now)
+            self.closed = not self.camera_open and self.failure_notice is None
         elif self.state in (State.RECORDING, State.SAVING) or (
             self.state is State.RECOVERING and self.retry_state in (State.RECORDING, State.SAVING)
-        ):
+        ) or (self.durable_notifications and (
+            self.state is State.NOTIFYING or (self.state is State.RECOVERING and self.retry_state is State.NOTIFYING)
+        )):
             self._advance(now)
         elif self.camera_open:
             self._enter_error()
@@ -425,6 +474,7 @@ class Engine:
             self._tick_shutdown(now)
         elif self.state in (State.ERROR, State.EMERGENCY_STOP):
             self._clean(now)
+            self._flush_failure_notice(now)
         else:
             self._poll(now)
             self._advance(now)
