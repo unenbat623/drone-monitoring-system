@@ -15,7 +15,8 @@ jobs:
             requirements-dev.txt
             requirements-dashboard.txt
             deploy/requirements.lock
-      - run: python -m pip install --require-hashes --only-binary=:all: -r deploy/requirements.lock
+      - run: |
+          python -m pip install --require-hashes --only-binary=:all: -r deploy/requirements.lock
       - run: python -m pip install -r requirements-dev.txt -r requirements-dashboard.txt
       - run: python -m coverage run --branch --source=observation,platform_adapters -m unittest discover -s tests -v
       - run: python -m coverage report --include='*/config.py,*/engine.py,*/state.py' --fail-under=90
