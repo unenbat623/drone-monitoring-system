@@ -1,0 +1,49 @@
+{
+  "platform": "native",
+  "gpio": {},
+  "core": {
+    "sensor_thresholds": {
+      "demo-sensor": null
+    },
+    "recording_ms": 500,
+    "max_recording_bytes": 65536,
+    "storage_capacity_bytes": 8388608,
+    "storage_max_records": 100,
+    "operation_timeout_ms": 2000,
+    "retry_limit": 1,
+    "retry_backoff_ms": 50,
+    "notifications_enabled": true,
+    "simulation_online": false
+  },
+  "drivers": {
+    "sensors": {
+      "demo-sensor": "mock-event"
+    },
+    "camera": "synthetic-camera",
+    "storage": "file-storage",
+    "watchdog": "mock-watchdog",
+    "notifier": "durable-outbox",
+    "network": "mock-network"
+  },
+  "media": {
+    "directory": "artifacts/notification-demo",
+    "width": 64,
+    "height": 48,
+    "fps": 10,
+    "camera_id": "demo-camera",
+    "min_free_bytes": 1048576,
+    "retention_ms": 0,
+    "evict_oldest": false
+  },
+  "notifications": {
+    "database": "artifacts/notification-demo/outbox.sqlite3",
+    "providers": {
+      "offline-demo": {
+        "kind": "mock",
+        "minimum_interval_ms": 0
+      }
+    },
+    "capacity": 128,
+    "notify_failures": true
+  }
+}

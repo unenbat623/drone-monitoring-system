@@ -25,7 +25,7 @@ inline bool can_transition(State source, State target) {
         return target == State::recording || target == State::notifying ||
                target == State::recovering || target == State::idle || target == State::error;
     case State::recording:
-        return target == State::saving || target == State::recovering ||
+        return target == State::saving || target == State::notifying || target == State::recovering ||
                target == State::error || target == State::idle;
     case State::saving:
         return target == State::notifying || target == State::idle ||

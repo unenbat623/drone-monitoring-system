@@ -38,3 +38,19 @@
 - Test quotas, minimum free space, corrupt metadata and video, duplicate retries, retention, and preservation of unrelated files.
 - Exercise camera open failure, disconnect, malformed frame, concurrent detections, graceful shutdown, and emergency stop.
 - On supported physical setups, bench-test local camera disconnects and actual filesystem or SD removal and power-loss recovery.
+
+## Notification checks
+
+- Run the offline demo and verify that its report shows `pending` before restart, `delivered` after recovery, and the same recording ID and SHA-256 throughout.
+- Verify atomic fanout, duplicate suppression, claim expiry, stale acknowledgement rejection, and pending-row preservation across an offline restart.
+- Exercise permanent failures, transient backoff and jitter, retry exhaustion, provider-wide Retry-After, rate limits, and the configured row and file limits.
+- Use fake HTTPS and MQTT clients for provider classification, TLS configuration, timeout responses, and credential redaction. CI uses the mock provider and makes no live provider calls.
+- Test engine shutdown during capture and worker shutdown during delivery separately. Verify the saved recording survives an unavailable outbox or a provider error.
+
+| Symptom | Check |
+| --- | --- |
+| Pending rows remain offline | Verify that the worker is running with the same profile and database as acquisition. Check link state, provider ID, lease expiry, and retry timing. |
+| Telegram returns an authentication or rejection category | Verify the bot token and private chat ID in the worker's environment. Confirm the conversation was started. |
+| Webhook verification fails | Compute HMAC-SHA256 over the exact received UTF-8 request bytes using the configured secret. Check the TLS hostname and trust chain. |
+| MQTT rejects connection or times out | Verify the TLS endpoint, broker credentials and permissions, protocol support, and allowed topic. Install the optional Paho 2.x client. |
+| The outbox reports full or corrupt | Inspect counts with the status command. Preserve the database for repair or backup. Capacity depends on pending work and terminal retention. |

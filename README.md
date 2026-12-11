@@ -61,3 +61,33 @@ The demo submits one synthetic detection through the real controller, saves a mo
 To configure a USB capture adapter, install `opencv-python` in the runtime environment, select `usb-camera` with `file-storage`, and supply the confirmed local camera index in `media.usb_device_index`. Camera permissions, backend behavior, and supported resolutions are device- and OS-dependent. The demo command intentionally selects synthetic capture only. [OpenCV capture APIs](https://opencv.org/reading-and-writing-videos-using-opencv/)
 
 The persistent store writes under `drone-recordings-v1` inside the configured directory. Set the byte and record quotas with `core.storage_capacity_bytes` and `core.storage_max_records`. Set minimum disk free space and optional retention with `media.min_free_bytes`, `media.retention_ms`, and `media.evict_oldest`. Time-based expiration is disabled at zero. Impact on existing committed recordings depends on the configured retention policy. [Persistence and recovery](docs/architecture.md#recording-and-persistent-storage)
+
+## Durable notifications
+
+```sh
+python3 -m observation.notifications demo --config config/notifications.example.json --directory artifacts/phase-5-demo
+```
+
+The demo saves a synthetic recording, queues a notification while offline, reopens the SQLite outbox with a fresh worker, and delivers after the mock link recovers. It prints JSON with the recording checksum and the notification state before and after restart. [Offline example](config/notifications.example.json)
+
+Use `config/notifications-providers.example.json` as a template for a local profile under `config/*.local.json`. Enable the providers you need, configure their environment variables, and use `host-network` for host delivery. Run acquisition and delivery independently.
+
+```sh
+python3 -m observation.notifications capture --config config/notifications.local.json
+python3 -m observation.notifications work --config config/notifications.local.json
+python3 -m observation.notifications status --config config/notifications.local.json
+```
+
+`capture` injects a local detection, commits the selected camera's output, and verifies the notification handoff. `work` drains committed outbox records and handles SIGINT and SIGTERM. `status` shows counts and sanitized failure categories. Desktop and Raspberry Pi delivery use SQLite from the Python standard library. HTTPS providers use the host trust store. MQTT requires the optional `paho-mqtt>=2,<3` package. [Provider template](config/notifications-providers.example.json) · [MQTT client documentation](https://eclipse.dev/paho/clients/python/docs/)
+
+### Telegram setup
+
+1. Create a bot with BotFather and place its token in the secure environment variable named in `token_env`. [BotFather instructions](https://core.telegram.org/bots/features#botfather)
+2. Start the private conversation with the bot. Use Telegram's authenticated `getUpdates` flow on a trusted local machine to inspect the private update's `message.chat.id`. Store that positive numeric ID in the variable named in `chat_id_env`. Keep the token out of shared terminals, shell history, and logs. [Telegram getUpdates](https://core.telegram.org/bots/api#getupdates)
+3. Optionally configure the plain-text template with `summary`, `detected_at_utc`, `event_id`, `sensor_id`, `recording_status`, and `recording_id`. Telegram receives a short text notification through `sendMessage`. Recordings and local paths stay on the host. [Telegram sendMessage](https://core.telegram.org/bots/api#sendmessage)
+
+### HTTPS webhook and MQTT
+
+Set the webhook's fixed HTTPS endpoint in `url_env`. If configured, the value from `secret_env` generates an HMAC-SHA256 signature over the exact JSON in `X-Observation-Signature`. Verify that signature on the receiver. Use `Idempotency-Key` or the notification ID to deduplicate. The MQTT provider publishes the same JSON to a fixed TLS broker and topic using QoS 1. Supply broker credentials through the referenced environment variables if required. Use the stable event or notification ID for consumer deduplication. [MQTT client documentation](https://eclipse.dev/paho/clients/python/docs/)
+
+Use an OS credential store or a restricted environment file to provision values. A profile contains variable names, while tokens, destination values, passwords, and webhook signing keys are supplied at runtime. Keep the local profile and database on a trusted host. [Outbox architecture](docs/architecture.md#durable-notification-outbox)
