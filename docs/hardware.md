@@ -49,3 +49,16 @@ The delivery host needs persistent local storage with reliable SQLite locking, a
 ## Phase 6 dashboard
 
 The host dashboard reads persistent stores and optional host engine health. The browser preview renders the project's grayscale YUV4MPEG2 subset. Other formats remain visible as metadata with playback unavailable. A browser build and host API tests establish software behavior. Physical camera, sensor, SD-card, and network integration still require the exact devices and bench verification.
+
+## Physical bench acceptance
+
+The [machine-readable manifest](../config/hardware.example.json) starts with every component **UNVERIFIED**. Its [schema](../schemas/hardware-v1.schema.json) lists model, revision, protocol, capture API, storage and filesystem, motor power, wiring, electrical limits, emergency stop, network, and notification evidence. The CLI validates completed records. A component marked `VERIFIED` requires physical mode, an explicit operator approval entry with a timestamp and plan reference, all component facts, and contemporaneous evidence. Simulation reports cannot promote hardware status.
+
+1. Record the exact board and revision, toolchain and firmware build, device manuals, electrical ratings, filesystem and media, and reviewed wiring diagram. Leave unknown pin fields unset.
+2. Before power, have the operator approve the documented plan. Leave motor enable isolated. Check polarity, common ground where applicable, fusing, logic levels, current limits, and a physical disconnect with the supply off.
+3. At an approved, current-limited bench, verify controller boot, sensor idle and disconnect behavior, camera format and buffer limits, and removable storage behavior. Record actual observations and timestamps.
+4. With actuator power isolated, verify emergency-stop continuity and the latched command path. A later motion test requires operator control, mechanical restraint or an exclusion area, verified limits, and a separate approval for energization. The project supplies no automatic motor-energizing test.
+5. Test network loss and reconnection against authorized endpoints. Verify acknowledgement and deduplication behavior before enabling a provider.
+6. Store evidence IDs and timestamps with the manifest. Re-run verification after any board, wiring, firmware, or electrical changes.
+
+No electrical values, pins, or physical test results are supplied by the template.

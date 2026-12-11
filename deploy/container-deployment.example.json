@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "profile": "/app/config/notifications.example.json",
+  "data_dir": "/var/lib/observation",
+  "ui_directory": "/app/dashboard/out",
+  "bind": "0.0.0.0",
+  "port": 8765,
+  "allowed_hosts": ["localhost", "127.0.0.1"],
+  "health_host": "localhost",
+  "tls_cert": "/etc/observation/tls-cert.pem",
+  "tls_key": "/etc/observation/tls-key.pem",
+  "health_ca": "/etc/observation/tls-ca.pem",
+  "observe": false,
+  "shutdown_seconds": 15,
+  "minimum_free_bytes": 268435456
+}

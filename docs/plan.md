@@ -8,6 +8,6 @@
 | 4 (complete for host) | Add bounded video capture workers, versioned metadata, and transactional filesystem storage. | Verify synthetic capture, integrity, quota, retention, and restart recovery. Physical camera and SD support require bench tests. |
 | 5 (complete for host) | Add a bounded SQLite outbox, Telegram, HTTPS webhook, MQTT and mock providers, and offline recovery. | Verify durable restart, throttling and failure classification with fake providers and the offline demo. |
 | 6 (complete for host) | Add the monitoring dashboard, read-only API, synthetic fixtures, and recording-to-outbox reconciliation. | Verify process-exit recovery, authenticated routes, media integrity, and the production dashboard in Chromium. |
-| 7 | Document verified wiring, deployment, and maintenance once hardware is supplied. | Run the acceptance checklist on each documented setup. |
+| 7 (host pre-release) | Package and supervise host services, rehearse backup and recovery, and record physical acceptance criteria. | Run software acceptance and retain physical status as unverified until approved bench evidence is available. |
 
-Phase 7 can package the host components, document backup and recovery, and establish deployment acceptance checks. Board wiring, camera and storage peripherals, physical safety mechanisms, RTC and network behavior, and production provider accounts still require verified hardware or service access.
+The host pre-release is ready for a controlled trial with mock inputs. Production promotion requires successful deployment and recovery on the intended host plus operator-approved electrical, mechanical, storage, and connectivity evidence.

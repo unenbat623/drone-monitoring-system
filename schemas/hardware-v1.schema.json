@@ -1,0 +1,689 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Operator-recorded observation hardware manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "mode",
+    "approval",
+    "components"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "mode": {
+      "enum": [
+        "UNVERIFIED",
+        "PHYSICAL",
+        "SIMULATION"
+      ]
+    },
+    "approval": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operator_id",
+            "bench_plan_id",
+            "approved_at_utc"
+          ],
+          "properties": {
+            "operator_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "bench_plan_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "approved_at_utc": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "components": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "controller",
+        "firmware",
+        "sensor",
+        "camera",
+        "sd_storage",
+        "motor_driver",
+        "wiring",
+        "electrical",
+        "emergency_stop",
+        "network",
+        "notification_provider"
+      ],
+      "properties": {
+        "controller": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "facts",
+            "evidence_id",
+            "checked_at_utc"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "UNVERIFIED",
+                "VERIFIED"
+              ]
+            },
+            "facts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "model",
+                "revision"
+              ],
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "revision": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "evidence_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checked_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "firmware": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "facts",
+            "evidence_id",
+            "checked_at_utc"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "UNVERIFIED",
+                "VERIFIED"
+              ]
+            },
+            "facts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "toolchain"
+              ],
+              "properties": {
+                "version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "toolchain": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "evidence_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checked_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "sensor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "facts",
+            "evidence_id",
+            "checked_at_utc"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "UNVERIFIED",
+                "VERIFIED"
+              ]
+            },
+            "facts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "model",
+                "interface_protocol"
+              ],
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "interface_protocol": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "evidence_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checked_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "camera": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "facts",
+            "evidence_id",
+            "checked_at_utc"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "UNVERIFIED",
+                "VERIFIED"
+              ]
+            },
+            "facts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "model",
+                "capture_api"
+              ],
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "capture_api": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "evidence_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checked_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "sd_storage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "facts",
+            "evidence_id",
+            "checked_at_utc"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "UNVERIFIED",
+                "VERIFIED"
+              ]
+            },
+            "facts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "module",
+                "filesystem"
+              ],
+              "properties": {
+                "module": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "filesystem": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "evidence_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checked_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "motor_driver": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "facts",
+            "evidence_id",
+            "checked_at_utc"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "UNVERIFIED",
+                "VERIFIED"
+              ]
+            },
+            "facts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "model",
+                "power_requirements"
+              ],
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "power_requirements": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "evidence_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checked_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "wiring": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "facts",
+            "evidence_id",
+            "checked_at_utc"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "UNVERIFIED",
+                "VERIFIED"
+              ]
+            },
+            "facts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "diagram_reference",
+                "pin_assignments"
+              ],
+              "properties": {
+                "diagram_reference": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "pin_assignments": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "evidence_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checked_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "electrical": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "facts",
+            "evidence_id",
+            "checked_at_utc"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "UNVERIFIED",
+                "VERIFIED"
+              ]
+            },
+            "facts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "voltage_limits",
+                "current_limits"
+              ],
+              "properties": {
+                "voltage_limits": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "current_limits": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "evidence_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checked_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "emergency_stop": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "facts",
+            "evidence_id",
+            "checked_at_utc"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "UNVERIFIED",
+                "VERIFIED"
+              ]
+            },
+            "facts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "circuit_reference",
+                "observed_behavior"
+              ],
+              "properties": {
+                "circuit_reference": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "observed_behavior": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "evidence_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checked_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "network": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "facts",
+            "evidence_id",
+            "checked_at_utc"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "UNVERIFIED",
+                "VERIFIED"
+              ]
+            },
+            "facts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "interface",
+                "connectivity_test"
+              ],
+              "properties": {
+                "interface": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "connectivity_test": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "evidence_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checked_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "notification_provider": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "facts",
+            "evidence_id",
+            "checked_at_utc"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "UNVERIFIED",
+                "VERIFIED"
+              ]
+            },
+            "facts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "provider",
+                "delivery_test"
+              ],
+              "properties": {
+                "provider": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "delivery_test": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "evidence_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checked_at_utc": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

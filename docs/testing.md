@@ -63,3 +63,12 @@
 - In `dashboard`, run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
 - Install Chromium with `npx playwright install chromium` and run `npm run test:e2e`. Set `DASHBOARD_PYTHON` to the absolute path of the virtual environment's Python executable.
 - Browser checks use a temporary seeded dataset and verify keyboard navigation, responsive sizing, filters, pagination, recording verification, preview playback, and browser preferences. Set `DASHBOARD_SCREENSHOTS=1` to retain an overview image.
+
+## Release checklist
+
+- Confirm the pre-release version and build metadata, verify hash-pinned Python installation and the locked frontend build, and review Python and npm audit results.
+- Run the complete Python suite with branch measurement, strict C++11 and PlatformIO native checks, and the frontend lint, type, component, production build, and Chromium checks.
+- Run the offline acceptance command in a fresh directory. Verify authentication, checksum, process restart, outbox reconciliation, recovery after an offline interval, a new-directory restore, disk pressure, and the mock emergency stop.
+- On Linux, validate Compose and the example systemd units, build the image, and run `deploy/container-smoke.sh`. Verify the mounted certificate and trusted root for any network-facing setup.
+- Record platform and architecture, image digest, backup rehearsal, operational blockers, and verification evidence before promotion. Acceptance output marked **SIMULATION** is host software evidence.
+- Keep the release at pre-release status until the intended deployment and the physical bench checklist have both been verified.

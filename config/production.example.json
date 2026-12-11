@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "profile": "notifications.example.json",
+  "data_dir": "../artifacts/production-local",
+  "ui_directory": "../dashboard/out",
+  "bind": "127.0.0.1",
+  "port": 8765,
+  "allowed_hosts": ["127.0.0.1", "localhost"],
+  "health_host": "127.0.0.1",
+  "observe": false,
+  "shutdown_seconds": 15,
+  "minimum_free_bytes": 268435456,
+  "backup_max_age_hours": 48,
+  "requests_per_minute": 120
+}

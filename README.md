@@ -132,3 +132,23 @@ DASHBOARD_PYTHON="$PWD/.venv/bin/python" npm --prefix dashboard run test:e2e
 ```
 
 Serving the export on a network address requires authentication, TLS, and an explicit allowed host. [Security and deployment](docs/security.md)
+
+## Host deployment pre-release
+
+Phase 7 packages the host system as **0.7.0-rc.1**. Physical integration remains **UNVERIFIED**. Install the locked dependencies with Python 3.11 and Node 24, then use the loopback deployment example and private dashboard credentials.
+
+```sh
+deploy/install.sh
+deploy/start.sh validate --config config/production.example.json
+deploy/start.sh serve --config config/production.example.json
+```
+
+The [operator handbook](docs/operator-handbook.md) covers Docker, systemd, credentials, service health, upgrades, rollback, backup, and restore. [Release manifest](release.json) · [Changelog](CHANGELOG.md)
+
+To rehearse installation and recovery locally after building the dashboard:
+
+```sh
+.venv/bin/python -m observation.production.acceptance --ui dashboard/out --directory artifacts/phase-7-acceptance
+```
+
+The acceptance suite uses synthetic recordings and mocked delivery. Its report is labelled **SIMULATION**. Use a new directory for each run. [Testing and release checklist](docs/testing.md)

@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "mode": "UNVERIFIED",
+  "approval": null,
+  "components": {
+    "controller": {
+      "status": "UNVERIFIED",
+      "facts": {
+        "model": null,
+        "revision": null
+      },
+      "evidence_id": null,
+      "checked_at_utc": null
+    },
+    "firmware": {
+      "status": "UNVERIFIED",
+      "facts": {
+        "version": null,
+        "toolchain": null
+      },
+      "evidence_id": null,
+      "checked_at_utc": null
+    },
+    "sensor": {
+      "status": "UNVERIFIED",
+      "facts": {
+        "model": null,
+        "interface_protocol": null
+      },
+      "evidence_id": null,
+      "checked_at_utc": null
+    },
+    "camera": {
+      "status": "UNVERIFIED",
+      "facts": {
+        "model": null,
+        "capture_api": null
+      },
+      "evidence_id": null,
+      "checked_at_utc": null
+    },
+    "sd_storage": {
+      "status": "UNVERIFIED",
+      "facts": {
+        "module": null,
+        "filesystem": null
+      },
+      "evidence_id": null,
+      "checked_at_utc": null
+    },
+    "motor_driver": {
+      "status": "UNVERIFIED",
+      "facts": {
+        "model": null,
+        "power_requirements": null
+      },
+      "evidence_id": null,
+      "checked_at_utc": null
+    },
+    "wiring": {
+      "status": "UNVERIFIED",
+      "facts": {
+        "diagram_reference": null,
+        "pin_assignments": null
+      },
+      "evidence_id": null,
+      "checked_at_utc": null
+    },
+    "electrical": {
+      "status": "UNVERIFIED",
+      "facts": {
+        "voltage_limits": null,
+        "current_limits": null
+      },
+      "evidence_id": null,
+      "checked_at_utc": null
+    },
+    "emergency_stop": {
+      "status": "UNVERIFIED",
+      "facts": {
+        "circuit_reference": null,
+        "observed_behavior": null
+      },
+      "evidence_id": null,
+      "checked_at_utc": null
+    },
+    "network": {
+      "status": "UNVERIFIED",
+      "facts": {
+        "interface": null,
+        "connectivity_test": null
+      },
+      "evidence_id": null,
+      "checked_at_utc": null
+    },
+    "notification_provider": {
+      "status": "UNVERIFIED",
+      "facts": {
+        "provider": null,
+        "delivery_test": null
+      },
+      "evidence_id": null,
+      "checked_at_utc": null
+    }
+  }
+}
