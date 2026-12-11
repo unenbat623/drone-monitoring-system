@@ -68,3 +68,21 @@ The merge commit SHA will depend on the maintainer actions. The expected applica
 - Retarget and review each pull request in order. Reconfirm checks for the retargeted base and for each resulting `main` head.
 - Run the deployment and restore rehearsal on the intended host with its actual service user, filesystem, storage, TLS material, and backup destination. Linux CI unit validation is not live systemd activation.
 - Keep physical and live-provider acceptance deferred until the [onboarding plan](hardware-onboarding-plan.md) has approved evidence for the actual configuration. A green software integration does not authorize publication or a field deployment.
+
+
+## Approved integration results
+
+The four implementation PRs landed as merge commits in the authorized order. For each retargeted PR, the fresh Actions checkout was verified against the audited head, the current main parent, and the expected tree. The solo-developer policy supplied the internal approval. GitHub reported no enforced reviewer requirement.
+
+| PR | Main merge commit | Fresh PR CI | Main CI |
+| --- | --- | --- | --- |
+| [#1](https://github.com/unenbat623/drone-monitoring-system/pull/1) | `ed98ccd347ee916bf8ad4a1111129f58c4c0cbd6` | [PASS](https://github.com/unenbat623/drone-monitoring-system/actions/runs/48877487667) | [PASS](https://github.com/unenbat623/drone-monitoring-system/actions/runs/48878235896) |
+| [#2](https://github.com/unenbat623/drone-monitoring-system/pull/2) | `915ab3f3ea634d71de60fa0de77c48b5ae8b99f4` | [PASS](https://github.com/unenbat623/drone-monitoring-system/actions/runs/48878811468) | [PASS](https://github.com/unenbat623/drone-monitoring-system/actions/runs/48878981302) |
+| [#3](https://github.com/unenbat623/drone-monitoring-system/pull/3) | `56cfaea77a873f21b46c9d1fed73028b0f3211d8` | [PASS](https://github.com/unenbat623/drone-monitoring-system/actions/runs/48880383740) | [PASS](https://github.com/unenbat623/drone-monitoring-system/actions/runs/48880639019) |
+| [#4](https://github.com/unenbat623/drone-monitoring-system/pull/4) | `efb65f2e7fd0f278d13407645c08af027c5b1e31` | [PASS](https://github.com/unenbat623/drone-monitoring-system/actions/runs/48881228843) | [PASS](https://github.com/unenbat623/drone-monitoring-system/actions/runs/48881493437) |
+
+The implementation tree on main is `2afcb12f3bea90c48ce75099b6d417a35a3437dc` at `efb65f2e7fd0f278d13407645c08af027c5b1e31`. This documentation is reviewed separately from the implementation.
+
+Final acceptance passed on the exact implementation commit. The fresh install used the hash-locked Python runtime dependencies and the npm lock. All 116 Python tests passed, with 95% on the gated core modules and 80% across the measured Python packages. Frontend lint, TypeScript, three component tests, three Playwright browser tests using installed Chrome 158 locally and Playwright Chromium in CI, the production dashboard build, PlatformIO native, and strict C++11 passed. The offline acceptance run verified two recordings, two recovered notifications, two service restarts, authentication, disk pressure, and emergency-stop handling in simulation. Independent restore matched all 13 archived files and retained both delivered notifications. SQLite integrity checks passed and a tampered archive was rejected before a restore destination was created.
+
+The version remains `0.7.0-rc.1`. The intended production host, physical hardware, and live notification providers remain **UNVERIFIED**. No production release was published.
