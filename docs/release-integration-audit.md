@@ -25,7 +25,11 @@
 
 All four PRs were open, draft, and reported mergeable against their current bases. These check results do not cover a future retargeting to `main`. The old cache failure is corrected in `c210c41`, in the proposed first integration step. The earlier Phase 7 workflow syntax failure at `f09251e` is corrected by `ee34562`; the latest deployment workflow passed.
 
-GitHub allows merge commits. Its branch endpoint reported `main` as unprotected, and the branch-rules endpoint returned HTTP 403 for this repository. Treat approvals and green checks as explicit maintainer gates and verify any applicable repository policies before acting.
+## Solo-developer release approval
+
+On December 12, 2026, the repository owner confirmed solo ownership and authorized documented self-review plus automated verification in place of the internal second-reviewer gate. Record the audited head and base, review the complete retargeted diff against the expected tree, and retain the fresh PR and post-merge main CI results for each step. The owner's authorization supplies the internal approval. Any enforced GitHub reviewer requirement or required check still applies, and an unresolved or failed gate stops integration. Use merge commits and preserve feature branches. All existing security, regression, offline acceptance, backup and restore, and deployment gates remain in effect.
+
+GitHub permitted merge commits and reported main as unprotected. GraphQL listed no branch protection rules or repository rulesets, including inherited rulesets. The detailed REST protection and ruleset endpoints returned a plan-level HTTP 403.
 
 ## Candidate integrity and verification
 
@@ -37,9 +41,9 @@ The offline acceptance run was tagged `SIMULATION`. It verified two recordings a
 
 The runtime, release manifest, changelog, frontend package and lock, OCI image label, and Compose tag agree on `0.7.0-rc.1`. No matching release tag or published release was found. The deployment sample binds to loopback, requires dashboard credentials, and selects synthetic recordings and mock notifications. Authenticated diagnostics, trusted certificates, read-only API boundaries, media-ID access, and SQLite and backup integrity had software test coverage. The locked Python advisory scan and production npm scan reported zero known findings at audit time. This is not an assessment of the deployed OS image, live providers, or the physical installation. See the [acceptance matrix](final-acceptance-matrix.md) for individual results and the [security guide](security.md) for deployment controls.
 
-## Recommended manual merge sequence
+## Approved merge sequence
 
-Use **Create a merge commit** for each step so the original phase heads remain ancestors of `main`. Preserve all feature branches. For each PR, first retarget it to `main`, review the resulting diff, mark it ready, and wait for its checks and approval. Merge only after those gates pass, then wait for the new `main` workflow before proceeding. If an unexpected base update changes the expected tree, stop and re-audit.
+Use **Create a merge commit** for each step so the original phase heads remain ancestors of `main`. Preserve all feature branches. For each PR, first retarget it to `main`, review the resulting diff, mark it ready, and verify fresh checks and record the solo self-review. Merge only after those gates pass, then wait for the new `main` workflow before proceeding. If an unexpected base update changes the expected tree, stop and re-audit.
 
 | Order | Manual action | What enters `main` | Expected `main^{tree}` |
 | --- | --- | --- | --- |
@@ -61,6 +65,6 @@ The merge commit SHA will depend on the maintainer actions. The expected applica
 
 ## Remaining gates
 
-- Retarget and review each draft in order. Reconfirm checks for the retargeted base and for each resulting `main` head.
+- Retarget and review each pull request in order. Reconfirm checks for the retargeted base and for each resulting `main` head.
 - Run the deployment and restore rehearsal on the intended host with its actual service user, filesystem, storage, TLS material, and backup destination. Linux CI unit validation is not live systemd activation.
 - Keep physical and live-provider acceptance deferred until the [onboarding plan](hardware-onboarding-plan.md) has approved evidence for the actual configuration. A green software integration does not authorize publication or a field deployment.
