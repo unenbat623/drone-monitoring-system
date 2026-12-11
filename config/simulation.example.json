@@ -1,0 +1,6 @@
+{
+  "platform": "mock",
+  "storage_capacity_bytes": 4096,
+  "gpio": {},
+  "notifications_enabled": false
+}

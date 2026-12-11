@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Observation detection event v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "event_id", "sensor_id", "observed_at_utc_ms", "monotonic_ms"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "event_id": {"type": "string", "minLength": 1, "maxLength": 32, "not": {"pattern": "[^A-Za-z0-9_-]"}},
+    "sensor_id": {"type": "string", "minLength": 1, "maxLength": 32, "not": {"pattern": "[^A-Za-z0-9_-]"}},
+    "observed_at_utc_ms": {"type": ["integer", "null"], "minimum": 0, "maximum": 9007199254740991},
+    "monotonic_ms": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+  }
+}

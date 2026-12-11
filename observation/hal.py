@@ -1,0 +1,53 @@
+"""Platform-neutral interfaces. Each operation must return promptly."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum, auto
+from typing import Protocol
+
+
+class Status(Enum):
+    OK = auto()
+    IDLE = auto()
+    BUSY = auto()
+    DISABLED = auto()
+    INVALID = auto()
+    FULL = auto()
+    OFFLINE = auto()
+    FAULT = auto()
+
+
+@dataclass(frozen=True)
+class Event:
+    event_id: str
+    sensor_id: str
+    observed_at_utc_ms: int | None
+    monotonic_ms: int
+    schema_version: int = 1
+
+
+class Sensor(Protocol):
+    def poll(self) -> tuple[Status, Event | None]: ...
+
+
+class Camera(Protocol):
+    def start(self, event: Event) -> Status: ...
+    def stop(self) -> tuple[Status, bytes | None]: ...
+
+
+class Motor(Protocol):
+    def move(self, position_milli: int) -> Status: ...
+    def emergency_stop(self) -> Status: ...
+
+
+class Storage(Protocol):
+    def save(self, event: Event, recording: bytes) -> Status: ...
+
+
+class Notifier(Protocol):
+    def send(self, event: Event) -> Status: ...
+
+
+class Watchdog(Protocol):
+    def feed(self) -> Status: ...
