@@ -1,0 +1,51 @@
+{
+  "platform": "native",
+  "gpio": {},
+  "core": {
+    "sensor_thresholds": {
+      "mock-sensor": null,
+      "mock-secondary": 5
+    },
+    "camera_enabled": true,
+    "storage_enabled": true,
+    "motor_enabled": true,
+    "watchdog_enabled": true,
+    "notifications_enabled": false,
+    "queue_capacity": 16,
+    "dedup_capacity": 64,
+    "dedup_ms": 10000,
+    "debounce_ms": 50,
+    "sensor_cooldown_ms": 250,
+    "sensor_probe_ms": 1000,
+    "observation_ms": 200,
+    "recording_ms": 1000,
+    "storage_capacity_bytes": 4096,
+    "max_recording_bytes": 1024,
+    "storage_max_records": 128,
+    "notification_cooldown_ms": 1000,
+    "motor_min_milli": -1000,
+    "motor_max_milli": 1000,
+    "operation_timeout_ms": 1000,
+    "retry_limit": 2,
+    "retry_backoff_ms": 100,
+    "simulation_sessions": 3,
+    "simulation_tick_ms": 10,
+    "simulation_max_ticks": 100000,
+    "simulation_online": false
+  },
+  "tilt_limits_milli": [
+    -1000,
+    1000
+  ],
+  "drivers": {
+    "sensors": {
+      "mock-sensor": "mock-event",
+      "mock-secondary": "mock-event"
+    },
+    "camera": "mock-camera",
+    "storage": "mock-storage",
+    "motor": "mock-motor",
+    "watchdog": "mock-watchdog",
+    "network": "mock-network"
+  }
+}

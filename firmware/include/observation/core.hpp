@@ -69,15 +69,19 @@ inline bool same_identifier(const std::array<char, 33>& first, const std::array<
     return true;
 }
 
+inline bool valid_event(const Event& event) {
+    constexpr std::uint64_t max_timestamp = 9007199254740991ULL;
+    return valid_identifier(event.event_id) && valid_identifier(event.sensor_id) &&
+           event.monotonic_ms <= max_timestamp &&
+           (!event.utc_known || event.observed_at_utc_ms <= max_timestamp);
+}
+
 template <std::size_t Capacity>
 class EventQueue {
     static_assert(Capacity > 0, "queue must have a slot");
 public:
     Status push(const Event& event) {
-        constexpr std::uint64_t max_timestamp = 9007199254740991ULL;
-        if (!valid_identifier(event.event_id) || !valid_identifier(event.sensor_id) ||
-            event.monotonic_ms > max_timestamp ||
-            (event.utc_known && event.observed_at_utc_ms > max_timestamp)) {
+        if (!valid_event(event)) {
             return Status::invalid;
         }
         for (std::size_t offset = 0; offset < size_; ++offset) {

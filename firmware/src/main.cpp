@@ -1,5 +1,6 @@
 #include "observation/mock.hpp"
 #include "observation/core.hpp"
+#include "observation/platform.hpp"
 
 #include <cassert>
 
@@ -43,8 +44,46 @@ void check_core() {
     assert(can_transition(State::emergency_stop, State::initializing));
 }
 
+void check_platform() {
+    using Native = PlatformRegistry<Platform::native>;
+    using Arduino = PlatformRegistry<Platform::arduino>;
+    using Esp32 = PlatformRegistry<Platform::esp32>;
+    static_assert(Native::support(Driver::mock_sensor) == Support::simulated, "native mock missing");
+    static_assert(Arduino::support(Driver::sd_card) == Support::hardware_unverified, "SD must stay disabled");
+    static_assert(Esp32::support(Driver::wifi) == Support::hardware_unverified, "Wi-Fi must stay disabled");
+    static_assert(Esp32::support(Driver::mock_sensor) == Support::platform_mismatch, "wrong target accepted");
+    static_assert(NativeDrivers<4>::storage_capacity_bytes == 4, "capacity must be configured at compile time");
+
+    NativeDrivers<4> drivers(-20, 20);
+    Detection detection{};
+    detection.event.event_id[0] = 'a';
+    detection.event.sensor_id[0] = 's';
+    detection.confidence_known = true;
+    detection.confidence_milli = 1001;
+    assert(!valid_detection(detection));
+    detection.confidence_milli = 1000;
+    assert(valid_detection(detection));
+    assert(drivers.inject(detection.event) == Status::ok);
+    Event event{};
+    assert(drivers.sensor().poll(event) == Status::ok);
+    assert(drivers.camera().start(event) == Status::ok);
+    Recording recording{};
+    assert(drivers.camera().stop(recording) == Status::ok);
+    assert(drivers.storage().save(event, recording) == Status::ok);
+    assert(drivers.notifier().send(event) == Status::offline);
+    drivers.set_online(true);
+    assert(drivers.notifier().send(event) == Status::ok);
+    assert(drivers.watchdog().feed() == Status::ok);
+    assert(drivers.motor().move(20) == Status::ok);
+    assert(drivers.motor().emergency_stop() == Status::ok);
+    assert(drivers.motor().move(0) == Status::disabled);
+    assert(drivers.motor().reset() == Status::ok);
+    assert(drivers.motor().move(0) == Status::ok);
+}
+
 int main() {
     check_core();
+    check_platform();
     Event injected{};
     injected.event_id[0] = '1';
     injected.sensor_id[0] = 's';

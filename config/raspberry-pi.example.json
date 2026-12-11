@@ -1,0 +1,23 @@
+{
+  "platform": "raspberry-pi",
+  "gpio": {},
+  "core": {
+    "sensor_thresholds": {
+      "sensor": null
+    },
+    "motor_enabled": true,
+    "notifications_enabled": true
+  },
+  "drivers": {
+    "sensors": {
+      "sensor": "structured-events"
+    },
+    "camera": "platform-camera",
+    "motor": "pan-tilt",
+    "storage": "local-filesystem",
+    "network": "ethernet",
+    "serial": "serial-port",
+    "notifier": "platform-notifier",
+    "watchdog": "platform-watchdog"
+  }
+}

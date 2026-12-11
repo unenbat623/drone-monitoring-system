@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Committed observation recording v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "event_id", "recording_id", "started_at_utc_ms", "ended_at_utc_ms",
+    "saved_at_utc_ms", "sensor_id", "camera_id", "recording_path", "recording_format",
+    "file_size", "capture_status", "save_status", "sha256"
+  ],
+  "$defs": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 32, "not": {"pattern": "[^A-Za-z0-9_-]"}},
+    "utc": {"type": ["integer", "null"], "minimum": 0, "maximum": 9007199254740991}
+  },
+  "properties": {
+    "schema_version": {"const": 1},
+    "event_id": {"$ref": "#/$defs/id"},
+    "recording_id": {"type": "string", "minLength": 32, "maxLength": 32, "not": {"pattern": "[^0-9a-f]"}},
+    "started_at_utc_ms": {"$ref": "#/$defs/utc"},
+    "ended_at_utc_ms": {"$ref": "#/$defs/utc"},
+    "saved_at_utc_ms": {"$ref": "#/$defs/utc"},
+    "sensor_id": {"$ref": "#/$defs/id"},
+    "camera_id": {"$ref": "#/$defs/id"},
+    "recording_path": {"const": "capture.y4m"},
+    "recording_format": {"const": "yuv4mpeg2"},
+    "file_size": {"type": "integer", "minimum": 1},
+    "capture_status": {"const": "complete"},
+    "save_status": {"const": "saved"},
+    "sha256": {"type": "string", "minLength": 64, "maxLength": 64, "not": {"pattern": "[^0-9a-f]"}}
+  }
+}

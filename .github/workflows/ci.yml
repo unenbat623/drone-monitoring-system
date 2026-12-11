@@ -11,10 +11,14 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+          cache-dependency-path: requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
-      - run: python -m coverage run --branch --source=observation -m unittest discover -s tests -v
+      - run: python -m coverage run --branch --source=observation,platform_adapters -m unittest discover -s tests -v
       - run: python -m coverage report --include='*/config.py,*/engine.py,*/state.py' --fail-under=90
       - run: python -m observation.simulation --config config/simulation.example.json
+      - run: python -m observation.simulation --config config/native.example.json --orientation 100 -200
+      - run: python -m platform_adapters --config config/raspberry-pi.example.json
+      - run: python -m observation.media --config config/recording.example.json --directory artifacts/ci-recordings
       - run: |
           mkdir -p build
           c++ -std=c++11 -Wall -Wextra -Werror -pedantic -UNDEBUG -Ifirmware/include firmware/src/main.cpp -o build/mock-checks

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 from observation.config import IDENTIFIER, Config
-from observation.hal import Camera, Event, Notifier, Reading, ResettableMotor, Sensor, Status, Watchdog, Storage
+from observation.hal import Camera, Event, Notifier, Orientation, Reading, ResettableMotor, Sensor, Status, Watchdog, Storage
 from observation.state import State, can_transition
 
 LOGGER = logging.getLogger(__name__)
@@ -134,12 +134,14 @@ class Engine:
                 status, sample = self.sensors[name].poll()
             except Exception:
                 status, sample = Status.FAULT, None
-            if status in (Status.IDLE, Status.BUSY, Status.OK):
+            if status in (Status.IDLE, Status.BUSY, Status.OK, Status.INVALID):
                 if health.available is False:
                     self._log("sensor", recovery="recovered")
                 health.available = True
                 if status is Status.OK:
                     self._accept(name, sample, now)
+                elif status is Status.INVALID:
+                    self._log("sensor", "INVALID_SAMPLE", severity="WARNING")
             else:
                 if health.available is not False:
                     self._log("sensor", "SENSOR_UNAVAILABLE", "probing", "WARNING")
@@ -232,7 +234,7 @@ class Engine:
         if status in (Status.OK, Status.IDLE):
             self.camera_open = False
         if status is Status.OK:
-            if type(data) is not bytes:
+            if not isinstance(data, bytes):
                 return Status.INVALID
             if len(data) > self.config["max_recording_bytes"]:
                 return Status.FULL
@@ -365,14 +367,19 @@ class Engine:
         self._transition(State.INITIALIZING)
         return Status.OK
 
-    def move_camera(self, position_milli):
+    def move_camera(self, position_milli, *, tilt_milli=None):
         if self.closing or self.state is not State.IDLE or self.adapters["motor"] is None:
             return Status.DISABLED
         if type(position_milli) is not int or not (
             self.config["motor_min_milli"] <= position_milli <= self.config["motor_max_milli"]
         ):
             return Status.INVALID
-        result = self._status("motor", "move", position_milli)
+        if tilt_milli is None:
+            result = self._status("motor", "move", position_milli)
+        elif callable(getattr(self.adapters["motor"], "move_to", None)):
+            result = self._status("motor", "move_to", Orientation(position_milli, tilt_milli))
+        else:
+            return Status.DISABLED
         if result is Status.FAULT:
             self.emergency_stop()
         return result
