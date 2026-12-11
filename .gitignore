@@ -11,3 +11,4 @@ config/*.local.json
 secrets/
 .coverage
 .coverage.*
+platformio.local.ini

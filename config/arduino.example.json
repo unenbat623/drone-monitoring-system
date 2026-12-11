@@ -1,0 +1,23 @@
+{
+  "platform": "arduino",
+  "gpio": {},
+  "core": {
+    "sensor_thresholds": {
+      "sensor": null
+    },
+    "motor_enabled": true,
+    "notifications_enabled": true
+  },
+  "drivers": {
+    "sensors": {
+      "sensor": "digital-input"
+    },
+    "camera": "platform-camera",
+    "motor": "pan-tilt",
+    "storage": "sd-card",
+    "network": "ethernet",
+    "serial": "serial-port",
+    "notifier": "platform-notifier",
+    "watchdog": "platform-watchdog"
+  }
+}

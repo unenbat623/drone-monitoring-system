@@ -63,3 +63,14 @@ class Reading:
 
 class ResettableMotor(Motor, Protocol):
     def reset(self) -> Status: ...
+
+
+
+@dataclass(frozen=True)
+class Orientation:
+    pan_milli: int
+    tilt_milli: int
+
+
+class PanTiltControl(ResettableMotor, Protocol):
+    def move_to(self, orientation: Orientation) -> Status: ...

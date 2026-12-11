@@ -1,0 +1,23 @@
+{
+  "platform": "esp32",
+  "gpio": {},
+  "core": {
+    "sensor_thresholds": {
+      "sensor": null
+    },
+    "motor_enabled": true,
+    "notifications_enabled": true
+  },
+  "drivers": {
+    "sensors": {
+      "sensor": "serial-events"
+    },
+    "camera": "platform-camera",
+    "motor": "pan-tilt",
+    "storage": "sd-card",
+    "network": "wifi",
+    "serial": "serial-port",
+    "notifier": "platform-notifier",
+    "watchdog": "platform-watchdog"
+  }
+}

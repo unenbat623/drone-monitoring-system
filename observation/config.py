@@ -109,14 +109,18 @@ def _unique_fields(pairs):
     return result
 
 
-def load_config(path):
+def read_json_config(path):
     try:
         with Path(path).open(encoding="utf-8") as source:
             data = source.read(65537)
         if len(data) > 65536:
             raise ConfigError("configuration exceeds 65536 characters")
-        return Config.parse(json.loads(data, object_pairs_hook=_unique_fields))
+        return json.loads(data, object_pairs_hook=_unique_fields)
     except (OSError, ValueError, RecursionError) as error:
         if isinstance(error, ConfigError):
             raise
         raise ConfigError("configuration could not be read as JSON") from None
+
+
+def load_config(path):
+    return Config.parse(read_json_config(path))
