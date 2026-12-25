@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+/** Set for the hosted copy, which serves a fixed simulation snapshot and has no live source. */
+export const snapshotOnly = process.env.NEXT_PUBLIC_SIMULATION_SNAPSHOT === "1";
 const base = process.env.NEXT_PUBLIC_API_BASE ?? "";
 export const api = (path: string) => base + "/api/v1/" + path;
 

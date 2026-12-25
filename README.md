@@ -119,6 +119,19 @@ NEXT_PUBLIC_API_BASE=http://127.0.0.1:8765 npm --prefix dashboard run dev
 
 Use `--config config/observing.local.json --observe --ui dashboard/out` to supervise the configured host engine and persist new detections. Use a supported profile and its own recording directory. The seeded fixture is a separate snapshot. Without `--observe`, the API reads available telemetry and the persistent stores. [API and architecture](docs/architecture.md#dashboard-api-and-live-status)
 
+### Hosted simulation on Cloudflare
+
+`cloudflare/` publishes the dashboard with a fixed copy of the SIMULATION fixture as the Worker `drone-monitoring`. Every page carries a permanent notice that the data is made up. The Worker has no storage, secrets, live stream or link to a host or device. It is not a way to monitor real sensors; that still needs the host process above.
+
+```sh
+npm --prefix dashboard ci
+npm --prefix cloudflare ci
+npm --prefix cloudflare run dev       # local preview
+npm --prefix cloudflare run deploy
+```
+
+`python -m cloudflare.export_snapshot` regenerates `cloudflare/snapshot.json` from the fixture.
+
 ### Dashboard checks
 
 ```sh

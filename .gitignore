@@ -19,3 +19,6 @@ dashboard/playwright-report/
 dashboard/test-results/
 dashboard/*.tsbuildinfo
 dashboard/next-env.d.ts
+cloudflare/node_modules/
+.wrangler/
+.dev.vars*

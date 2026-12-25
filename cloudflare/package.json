@@ -1,0 +1,11 @@
+{
+  "name": "drone-monitoring-simulation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "NEXT_PUBLIC_SIMULATION_SNAPSHOT=1 npm --prefix ../dashboard run build && node headers.mjs",
+    "dev": "npm run build && wrangler dev --local",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": { "wrangler": "4.177.0" }
+}

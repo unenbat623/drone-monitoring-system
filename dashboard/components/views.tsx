@@ -2,7 +2,7 @@
 
 import { Activity, ArrowUpRight, Bell, Camera, CircleAlert, Database, Play, Radio, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { type ConfigView, type Detection, type Device, fetchJson, type Notice, type Page, type Recording, type StatusView, useApi } from "./api";
+import { type ConfigView, type Detection, type Device, fetchJson, type Notice, type Page, type Recording, snapshotOnly, type StatusView, useApi } from "./api";
 import { Badge, bytes, duration, FilterBar, human, Pagination, Panel, ResultState, shortId, timestamp } from "./primitives";
 import { RecordingPreview } from "./recording-preview";
 
@@ -127,11 +127,11 @@ export function Settings({ live, update }: { live: boolean; update: (value: bool
   const result = useApi<ConfigView>("config");
   const config = result.value;
   return <div className="stack">
-    <Panel title="Display preferences" subtitle="These controls apply to this browser.">
+    {!snapshotOnly && <Panel title="Display preferences" subtitle="These controls apply to this browser.">
       <div className="setting-row"><div><strong>Live updates</strong><p>Receive new status snapshots on this dashboard.</p></div>
         <label className="switch"><input type="checkbox" checked={live} onChange={e => update(e.target.checked)}
           aria-label="Live updates" /><span /></label></div>
-    </Panel>
+    </Panel>}
     <Panel title="Runtime configuration" subtitle="Read-only instance settings">
       {config ? <dl className="details">{[
         ["Platform", human(config.platform)], ["Data mode", config.simulation ? "Simulation" : "Observation"],

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Observation Monitor",
+  title: process.env.NEXT_PUBLIC_SIMULATION_SNAPSHOT === "1" ? "Observation Monitor (simulation)" : "Observation Monitor",
   description: "Passive observation monitoring dashboard",
 };
 

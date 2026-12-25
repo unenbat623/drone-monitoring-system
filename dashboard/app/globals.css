@@ -32,6 +32,7 @@ button:not(:disabled), select { cursor:pointer; }
 .breadcrumbs,.top-actions { display:flex; align-items:center; gap:9px; font-size:12px; color:var(--dim); }
 .breadcrumbs strong { color:var(--text); }
 .simulation { display:flex; align-items:center; gap:5px; padding:5px 8px; border-radius:6px; border:1px solid #473872; color:#d4c4ff; background:#231b3a; font-size:10px; font-weight:750; letter-spacing:.075em; }
+.snapshot-notice { margin:0; padding:10px 30px; border-bottom:1px solid #7a5b16; background:#3a2b08; color:#ffe2a0; font-size:13px; line-height:1.5; }
 .live-dot { background:#6b7286; width:6px; height:6px; border-radius:50%; }
 .live-dot.on { background:var(--good); box-shadow:0 0 0 3px #67dbac19; }
 .main-content { max-width:1600px; padding:27px 30px 34px; margin:auto; }

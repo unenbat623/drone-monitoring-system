@@ -2,7 +2,7 @@
 
 import { Activity, Antenna, Bell, Camera, ChevronRight, CircleDot, Cpu, Gauge, Radio, Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, type StatusView, useApi, useLivePreference } from "./api";
+import { api, snapshotOnly, type StatusView, useApi, useLivePreference } from "./api";
 import { type Section, label, sections } from "./navigation";
 import { ResultState } from "./primitives";
 import { Detections, Devices, Notifications, Overview, Recordings, Settings } from "./views";
@@ -23,7 +23,7 @@ export function Dashboard({ section }: { section: Section }) {
   const [streamed, setStreamed] = useState<StatusView>();
   const [connected, setConnected] = useState(false);
   useEffect(() => {
-    if (!live || typeof EventSource === "undefined") return;
+    if (snapshotOnly || !live || typeof EventSource === "undefined") return;
     const stream = new EventSource(api("stream"));
     stream.onopen = () => setConnected(true);
     stream.onerror = () => setConnected(false);
@@ -51,13 +51,16 @@ export function Dashboard({ section }: { section: Section }) {
       <div className="side-footer"><Radio size={16} /><span>Passive observation</span></div>
     </aside>
     <div className="workspace">
+      {snapshotOnly && <p className="snapshot-notice" role="note"><strong>Simulation only.</strong> Every detection, recording, alert
+        and device here is made-up sample data that never changes. This page is not connected to any sensor, camera or drone.{" "}
+        <span lang="mn">Энэ бол зохиомол жишээ өгөгдөл. Бодит төхөөрөмжтэй холбогдоогүй.</span></p>}
       <header className="topbar"><div className="breadcrumbs"><span>Monitor</span><ChevronRight size={14} />
         <strong>{label(section)}</strong></div>
         <div className="top-actions">
           {status?.simulation && <span className="simulation"><CircleDot size={13} />SIMULATION</span>}
-          <button className="button live-button" aria-label="Toggle live updates" aria-pressed={live} onClick={() => update(!live)}>
+          {!snapshotOnly && <button className="button live-button" aria-label="Toggle live updates" aria-pressed={live} onClick={() => update(!live)}>
             <span className={"live-dot " + (live && connected ? "on" : "")} />{live ? (connected ? "Live updates" : "Connecting") : "Live paused"}
-          </button>
+          </button>}
         </div>
       </header>
       <main id="main-content" className="main-content">

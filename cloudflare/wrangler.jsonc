@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "drone-monitoring",
+  "account_id": "443e287f504a7a5e3157e2e63a6e98c3",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // The Worker only answers /api/*; pages are static files.
+  "assets": { "directory": "../dashboard/out", "run_worker_first": ["/api/*"], "not_found_handling": "404-page" },
+  "observability": { "enabled": true }
+}
